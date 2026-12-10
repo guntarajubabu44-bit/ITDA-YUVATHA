@@ -1,0 +1,263 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Controller, useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { z } from 'zod'
+import { useTranslation } from 'react-i18next'
+import { Button, Card, ConfirmDialog, ErrorState, Input, Select, Toast } from '../../components/ui'
+import LanguageToggle from '../../components/layout/LanguageToggle'
+import { fetchItda, fetchItdas } from '../itda/api'
+import { fetchYouthProfile, requestAccountDeletion, updateYouthProfile } from './api'
+
+const interestValues = ['group1', 'group2', 'group3', 'group4', 'upsc-appsc', 'banking', 'skill-development', 'jobs', 'apprenticeships', 'job-fairs', 'sports-leadership']
+const preferenceChannels = ['dashboard', 'sms', 'whatsapp', 'email', 'push']
+
+function calculateAge(dateOfBirth) {
+  const birth = new Date(`${dateOfBirth}T00:00:00`)
+  if (Number.isNaN(birth.getTime())) return undefined
+  const today = new Date()
+  let age = today.getFullYear() - birth.getFullYear()
+  if (today.getMonth() < birth.getMonth() || (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) age -= 1
+  return age
+}
+
+export default function ProfilePage() {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleteRequested, setDeleteRequested] = useState(false)
+  const profileQuery = useQuery({ queryKey: ['youth', 'profile'], queryFn: fetchYouthProfile })
+  const itdasQuery = useQuery({ queryKey: ['itdas', 'profile-options'], queryFn: () => fetchItdas({ page: 1, limit: 50 }) })
+
+  const schema = useMemo(() => z.object({
+    fullName: z.string().trim().min(2, t('youth.validation.name')),
+    dateOfBirth: z.string().min(1, t('youth.validation.dateOfBirth')),
+    gender: z.string().min(1, t('youth.validation.gender')),
+    mobile: z.string().trim().min(7, t('youth.validation.mobile')),
+    email: z.string().trim().email(t('youth.validation.email')),
+    district: z.string().trim().min(2, t('youth.validation.district')),
+    itdaSlug: z.string().min(1, t('youth.validation.itda')),
+    mandalId: z.string().min(1, t('youth.validation.mandal')),
+    village: z.string().trim().min(2, t('youth.validation.village')),
+    qualification: z.string().min(1, t('youth.validation.qualification')),
+    specialization: z.string().trim(),
+    experience: z.string().trim(),
+    skillsInput: z.string(),
+    interests: z.array(z.string()).min(1, t('youth.validation.interests')),
+    notificationPreferences: z.object(Object.fromEntries(preferenceChannels.map((channel) => [channel, z.boolean()]))),
+  }), [t])
+
+  const { register, control, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      fullName: '',
+      dateOfBirth: '',
+      gender: '',
+      mobile: '',
+      email: '',
+      district: '',
+      itdaSlug: '',
+      mandalId: '',
+      village: '',
+      qualification: '',
+      specialization: '',
+      experience: '',
+      skillsInput: '',
+      interests: [],
+      notificationPreferences: Object.fromEntries(preferenceChannels.map((channel) => [channel, false])),
+    },
+  })
+
+  const selectedItdaSlug = watch('itdaSlug')
+  const itdaDetailQuery = useQuery({
+    queryKey: ['itda', 'profile-mandals', selectedItdaSlug],
+    queryFn: () => fetchItda(selectedItdaSlug),
+    enabled: Boolean(selectedItdaSlug),
+  })
+
+  useEffect(() => {
+    if (!profileQuery.data) return
+    const profile = profileQuery.data
+    reset({
+      ...profile,
+      itdaSlug: profile.itdaSlug || profile.itdaId,
+      skillsInput: (profile.skills || []).join(', '),
+      interests: profile.interests || [],
+      notificationPreferences: profile.notificationPreferences || {},
+    })
+  }, [profileQuery.data, reset])
+
+  const updateMutation = useMutation({
+    mutationFn: updateYouthProfile,
+    onSuccess: (profile) => {
+      reset({
+        ...profile,
+        itdaSlug: profile.itdaSlug || profile.itdaId,
+        skillsInput: (profile.skills || []).join(', '),
+        interests: profile.interests || [],
+        notificationPreferences: profile.notificationPreferences || {},
+      })
+      queryClient.invalidateQueries({ queryKey: ['youth', 'dashboard'] })
+    },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: requestAccountDeletion,
+    onSuccess: () => {
+      setConfirmDelete(false)
+      setDeleteRequested(true)
+    },
+  })
+
+  const submit = (values) => {
+    const chosenItda = itdasQuery.data?.items?.find((itda) => itda.slug === values.itdaSlug)
+    const chosenMandal = itdaDetailQuery.data?.mandals?.find((mandal) => mandal.id === values.mandalId)
+    const { skillsInput, ...profile } = values
+    updateMutation.mutate({
+      ...profile,
+      age: calculateAge(profile.dateOfBirth),
+      itdaId: chosenItda?.id || values.itdaSlug,
+      itdaSlug: values.itdaSlug,
+      itdaName: chosenItda?.name,
+      mandal: chosenMandal?.name,
+      skills: skillsInput.split(',').map((skill) => skill.trim()).filter(Boolean),
+    })
+  }
+
+  if (profileQuery.isLoading || itdasQuery.isLoading) {
+    return <div className="container-page space-y-4 py-10" role="status" aria-label={t('styleguide.skeleton')}><div className="h-10 w-1/2 animate-pulse rounded bg-slate-200" /><div className="h-[34rem] animate-pulse rounded-3xl bg-slate-200" /></div>
+  }
+  if (profileQuery.isError || itdasQuery.isError) {
+    const error = profileQuery.error || itdasQuery.error
+    return <div className="container-page py-10"><ErrorState title={t('errors.genericTitle')} onRetry={() => { profileQuery.refetch(); itdasQuery.refetch() }}>{error?.userMessage || t('errors.network')}</ErrorState></div>
+  }
+
+  const profile = profileQuery.data
+  const genderOptions = ['female', 'male', 'nonBinary', 'preferNotToSay'].map((value) => ({ value, label: t(`youth.genders.${value}`) }))
+  const qualificationOptions = ['10th', 'intermediate', 'diploma', 'degree', 'postgraduate'].map((value) => ({ value, label: t(`opportunities.qualifications.${value}`) }))
+  const itdaOptions = itdasQuery.data.items.map((itda) => ({ value: itda.slug, label: itda.name }))
+  const mandalOptions = (itdaDetailQuery.data?.mandals || []).map((mandal) => ({ value: mandal.id, label: mandal.name }))
+  const itdaField = register('itdaSlug')
+
+  return (
+    <div className="container-page space-y-6 py-8 sm:py-12">
+      <header>
+        <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('app.name')}</p>
+        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{t('youth.profileTitle')}</h1>
+        <p className="mt-3 max-w-3xl leading-7 text-muted">{t('youth.profileDescription')}</p>
+      </header>
+
+      {profile.isDemo && <p className="rounded-2xl border border-saffron-200 bg-saffron-50 p-4 text-sm leading-6 text-saffron-800">{t('data.sampleNotice')}</p>}
+
+      <Card>
+        <form className="space-y-7" onSubmit={handleSubmit(submit)} noValidate>
+          <section>
+            <h2 className="text-xl font-bold text-ink">{t('youth.basicInformation')}</h2>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <Input label={t('youth.fields.fullName')} error={errors.fullName?.message} autoComplete="name" {...register('fullName')} />
+              <Input type="date" label={t('youth.fields.dateOfBirth')} error={errors.dateOfBirth?.message} {...register('dateOfBirth')} />
+              <Select label={t('youth.fields.gender')} options={genderOptions} placeholder={t('styleguide.choose')} error={errors.gender?.message} {...register('gender')} />
+              <Input label={t('youth.fields.mobile')} type="tel" autoComplete="tel" error={errors.mobile?.message} {...register('mobile')} />
+              <Input label={t('youth.fields.email')} type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
+              <Input label={t('youth.fields.district')} error={errors.district?.message} {...register('district')} />
+            </div>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-bold text-ink">{t('youth.locationAndEducation')}</h2>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <Select label={t('youth.fields.itda')} options={itdaOptions} placeholder={t('styleguide.choose')} error={errors.itdaSlug?.message} {...itdaField} onChange={(event) => {
+                itdaField.onChange(event)
+                setValue('mandalId', '')
+              }} />
+              {itdaDetailQuery.isError && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{itdaDetailQuery.error?.userMessage || t('errors.network')}</p>}
+              <Select label={t('youth.fields.mandal')} options={mandalOptions} placeholder={t(itdaDetailQuery.isLoading ? 'youth.loadingMandals' : 'youth.chooseMandal')} disabled={!selectedItdaSlug || itdaDetailQuery.isLoading || itdaDetailQuery.isError} error={errors.mandalId?.message} {...register('mandalId')} />
+              <Input label={t('youth.fields.village')} error={errors.village?.message} {...register('village')} />
+              <Select label={t('youth.fields.qualification')} options={qualificationOptions} placeholder={t('styleguide.choose')} error={errors.qualification?.message} {...register('qualification')} />
+              <Input label={t('youth.fields.specialization')} error={errors.specialization?.message} {...register('specialization')} />
+              <Input label={t('youth.fields.experience')} error={errors.experience?.message} {...register('experience')} />
+              <Input label={t('youth.fields.skills')} hint={t('youth.skillsHint')} error={errors.skillsInput?.message} {...register('skillsInput')} />
+            </div>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-bold text-ink">{t('youth.interests')}</h2>
+            <p className="mt-1 text-sm text-muted">{t('youth.interestsHint')}</p>
+            <Controller
+              name="interests"
+              control={control}
+              render={({ field }) => (
+                <fieldset className="mt-4">
+                  <legend className="sr-only">{t('youth.interests')}</legend>
+                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {interestValues.map((value) => (
+                      <label key={value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-ink hover:border-forest-400">
+                        <input type="checkbox" value={value} checked={field.value.includes(value)} onChange={(event) => {
+                          const next = event.target.checked ? [...field.value, value] : field.value.filter((item) => item !== value)
+                          field.onChange(next)
+                        }} className="h-5 w-5 rounded border-slate-400 text-forest-600 focus:ring-forest-600" />
+                        {t(`categories.${value}`)}
+                      </label>
+                    ))}
+                  </div>
+                  {errors.interests?.message && <p className="mt-2 text-sm text-red-700">{errors.interests.message}</p>}
+                </fieldset>
+              )}
+            />
+          </section>
+
+          <section>
+            <h2 className="text-xl font-bold text-ink">{t('youth.notificationPreferences')}</h2>
+            <p className="mt-1 text-sm text-muted">{t('youth.notificationPreferencesHint')}</p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {preferenceChannels.map((channel) => (
+                <label key={channel} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-ink">
+                  <input type="checkbox" className="h-5 w-5 rounded border-slate-400 text-forest-600 focus:ring-forest-600" {...register(`notificationPreferences.${channel}`)} />
+                  {t(`youth.channels.${channel}`)}
+                </label>
+              ))}
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-50 p-4">
+              <span className="text-sm font-semibold text-ink">{t('youth.languagePreference')}</span>
+              <LanguageToggle />
+            </div>
+          </section>
+
+          {profile.maskedIdentity && (
+            <section className="rounded-2xl border border-forest-100 bg-forest-50/60 p-4 sm:p-5">
+              <h2 className="font-bold text-ink">{t('youth.privateDocuments')}</h2>
+              <p className="mt-2 text-sm leading-6 text-muted">{t('youth.privateDocumentsNote')}</p>
+              <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">{t('youth.fields.aadhaar')}</dt><dd className="mt-1 font-mono text-ink">{profile.maskedIdentity.aadhaar}</dd></div>
+                <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">{t('youth.fields.certificate')}</dt><dd className="mt-1 text-ink">{profile.maskedIdentity.certificate}</dd></div>
+              </dl>
+            </section>
+          )}
+
+          {updateMutation.isError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{updateMutation.error?.userMessage || t('errors.network')}</p>}
+          {updateMutation.isSuccess && <Toast title={t('youth.profileSavedTitle')}>{t('youth.profileSavedBody')}</Toast>}
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Button type="submit" loading={updateMutation.isPending}>{t('youth.saveProfile')}</Button>
+            <Button type="button" variant="outline" onClick={() => setConfirmDelete(true)}>{t('youth.requestDeletion')}</Button>
+            <Button type="button" variant="ghost" onClick={() => {
+              const { maskedIdentity, isDemo, skills, ...values } = profile
+              reset({ ...values, itdaSlug: profile.itdaSlug || profile.itdaId, skillsInput: (skills || []).join(', ') })
+            }}>{t('youth.resetChanges')}</Button>
+          </div>
+        </form>
+      </Card>
+
+      {deleteRequested && <Toast title={t('youth.deletionRequestedTitle')} onDismiss={() => setDeleteRequested(false)}>{t('youth.deletionRequestedBody')}</Toast>}
+      {deleteMutation.isError && <p role="alert" className="text-sm text-red-700">{deleteMutation.error?.userMessage || t('errors.network')}</p>}
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => deleteMutation.mutate()}
+        title={t('youth.deleteAccountTitle')}
+        confirmLabel={t('youth.requestDeletion')}
+      >
+        {t('youth.deleteAccountBody')}
+      </ConfirmDialog>
+    </div>
+  )
+}

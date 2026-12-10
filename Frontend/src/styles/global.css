@@ -1,0 +1,103 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: Inter, "Noto Sans Telugu", sans-serif;
+  color: #18241d;
+  background: #f8faf8;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  line-height: 1.7;
+}
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+}
+
+html[lang="te"] {
+  font-family: "Noto Sans Telugu", Inter, sans-serif;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  line-height: 1.7;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  color: #fff;
+  background: #146c43;
+}
+
+:focus-visible {
+  outline-offset: 3px;
+}
+
+@layer components {
+  .container-page {
+    @apply container;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html[data-low-bandwidth="true"] *,
+html[data-low-bandwidth="true"] *::before,
+html[data-low-bandwidth="true"] *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+html[data-low-bandwidth="true"] .low-bandwidth-decoration {
+  display: none !important;
+}
+
+html[lang="te"] :is(h1, h2, h3, p, a, button, label, td, th) {
+  overflow-wrap: anywhere;
+}
+
+@media print {
+  .admin-print-hidden,
+  .admin-shell-header,
+  .admin-sidebar,
+  .admin-mobile-nav {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  .admin-sidebar + div > main {
+    padding: 0 !important;
+  }
+}

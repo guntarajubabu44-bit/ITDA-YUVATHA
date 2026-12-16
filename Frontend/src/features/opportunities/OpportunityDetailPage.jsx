@@ -11,7 +11,8 @@ function formatDate(value, language) {
   if (!value) return null
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return null
-  return new Intl.DateTimeFormat(language === 'te' ? 'te-IN' : 'en-IN', {
+  const locale = language === 'te' ? 'te-IN' : language === 'hi' ? 'hi-IN' : 'en-IN'
+  return new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -143,7 +144,7 @@ export default function OpportunityDetailPage() {
             <h2 className="text-lg font-bold text-ink">{t('opportunities.eligibility')}</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               <Badge variant="success">{t('opportunities.ageRange', { min: opportunity.ageMin ?? 18, max: opportunity.ageMax ?? 30 })}</Badge>
-              <Badge variant="outline">{t(`opportunities.qualifications.${qualificationKey}`, { defaultValue: t('data.notAvailable') })}</Badge>
+              <Badge variant="outline">{t(`opportunities.qualifications.${qualificationKey}`, { defaultValue: qualificationKey })}</Badge>
             </div>
             {opportunity.mode && <p className="mt-4 text-sm text-muted">{t('opportunities.mode')}: {t(`opportunities.modes.${opportunity.mode}`, { defaultValue: t('data.notAvailable') })}</p>}
           </Card>

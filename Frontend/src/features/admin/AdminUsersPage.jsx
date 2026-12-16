@@ -9,14 +9,16 @@ export default function AdminUsersPage() {
   const { t } = useTranslation()
   const user = useAuthStore((state) => state.user)
   const queryClient = useQueryClient()
-  const [form, setForm] = useState({ name: '', email: '', itdaId: '' })
+  const [form, setForm] = useState({ name: '', email: '', mobile: '', itdaId: '' })
+  const [invitation, setInvitation] = useState(null)
   const [errorMessage, setErrorMessage] = useState('')
   const usersQuery = useQuery({ queryKey: ['admin', 'users'], queryFn: () => fetchAdminUsers(user) })
   const itdasQuery = useQuery({ queryKey: ['admin', 'master-itdas'], queryFn: () => fetchAdminItdas(user) })
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['admin', 'users'] })
   const createMutation = useMutation({
     mutationFn: createAdminUser,
-    onSuccess: () => { setForm({ name: '', email: '', itdaId: '' }); setErrorMessage(''); invalidate() },
+    onSuccess: (data) => { setForm({ name: '', email: '', mobile: '', itdaId: '' }); setInvitation(data.activation || null); setErrorMessage(''); invalidate() },
+    onMutate: () => setInvitation(null),
     onError: (error) => setErrorMessage(error.userMessage || t('errors.genericBody')),
   })
   const updateMutation = useMutation({
@@ -32,6 +34,9 @@ export default function AdminUsersPage() {
   }
   const users = usersQuery.data.items || []
   const itdaOptions = (itdasQuery.data.items || []).map((item) => ({ value: item.id, label: item.name }))
+  const activationUrl = invitation?.challengeId
+    ? `${window.location.origin}/admin/activate?challengeId=${encodeURIComponent(invitation.challengeId)}`
+    : ''
 
   return (
     <div className="space-y-6">
@@ -42,11 +47,17 @@ export default function AdminUsersPage() {
       </header>
       {usersQuery.data.isDemo && <p className="rounded-2xl border border-saffron-200 bg-saffron-50 p-4 text-sm leading-6 text-saffron-800">{t('data.sampleNotice')}</p>}
       {errorMessage && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{errorMessage}</p>}
-      <Card className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto] xl:items-end">
+      {activationUrl && <aside aria-live="polite" className="rounded-2xl border border-forest-200 bg-forest-50 p-4 text-sm leading-6 text-forest-950">
+        <p className="font-bold">{t('admin.users.invitationReady')}</p>
+        <p className="mt-1">{t('admin.users.invitationLink')}: <a className="break-all font-semibold underline" href={activationUrl}>{activationUrl}</a></p>
+        {invitation.testOtp && <p className="mt-1 font-semibold">{t('admin.users.invitationTestCode', { code: invitation.testOtp })}</p>}
+      </aside>}
+      <Card className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_auto] xl:items-end">
         <Input label={t('admin.users.name')} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} />
         <Input label={t('admin.users.email')} type="email" value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} />
+        <Input label={t('admin.users.mobile')} type="tel" value={form.mobile} onChange={(event) => setForm((current) => ({ ...current, mobile: event.target.value }))} autoComplete="tel" />
         <Select label={t('admin.users.assignedItda')} value={form.itdaId} onChange={(event) => setForm((current) => ({ ...current, itdaId: event.target.value }))} options={itdaOptions} placeholder={t('admin.masters.chooseItda')} />
-        <Button loading={createMutation.isPending} disabled={!form.name.trim() || !form.email.trim() || !form.itdaId} onClick={() => createMutation.mutate({ ...form, role: 'itda_admin' })}>{t('admin.users.create')}</Button>
+        <Button loading={createMutation.isPending} disabled={!form.name.trim() || !form.email.trim() || !form.mobile.trim() || !form.itdaId} onClick={() => createMutation.mutate({ ...form, role: 'itda_admin' })}>{t('admin.users.create')}</Button>
       </Card>
       <p className="text-sm leading-6 text-muted">{t('admin.users.invitationNotice')}</p>
 

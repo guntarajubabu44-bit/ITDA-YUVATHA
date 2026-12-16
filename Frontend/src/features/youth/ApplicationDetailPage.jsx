@@ -8,13 +8,14 @@ import { fetchApplication, withdrawApplication } from './api'
 
 function formatDate(value, language) {
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(language === 'te' ? 'te-IN' : 'en-IN', { day: 'numeric', month: 'long', year: 'numeric' }).format(date)
+  const locale = language === 'te' ? 'te-IN' : language === 'hi' ? 'hi-IN' : 'en-IN'
+  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(date)
 }
 
 function getVariant(status) {
-  if (status === 'selected' || status === 'shortlisted') return 'success'
-  if (status === 'under_review') return 'warning'
-  if (status === 'rejected') return 'danger'
+  if (status === 'selected' || status === 'shortlisted' || status === 'state_approved') return 'success'
+  if (status === 'under_review' || status === 'under_itda_review' || status === 'itda_verified' || status === 'more_info_needed') return 'warning'
+  if (status === 'rejected' || status === 'state_rejected' || status === 'itda_rejected') return 'danger'
   return 'outline'
 }
 
@@ -58,7 +59,7 @@ export default function ApplicationDetailPage() {
           <Badge variant={getVariant(application.status)}>{t(`youth.statuses.${application.status}`)}</Badge>
         </div>
         <dl className="mt-6 grid gap-4 sm:grid-cols-2">
-          <div><dt className="text-sm font-semibold text-muted">{t('youth.referenceNumber')}</dt><dd className="mt-1 font-bold text-ink">{application.id}</dd></div>
+          <div><dt className="text-sm font-semibold text-muted">{t('youth.referenceNumber')}</dt><dd className="mt-1 font-bold text-ink">{application.applicationNo || application.id}</dd></div>
           <div><dt className="text-sm font-semibold text-muted">{t('youth.submittedOnLabel')}</dt><dd className="mt-1 text-ink">{formatDate(application.submittedAt, i18n.language)}</dd></div>
           <div><dt className="text-sm font-semibold text-muted">{t('youth.itdaLabel')}</dt><dd className="mt-1 text-ink">{application.itdaName || t('data.notAvailable')}</dd></div>
           <div><dt className="text-sm font-semibold text-muted">{t('youth.documentsUploaded')}</dt><dd className="mt-1 text-ink">{application.documentsReceived}</dd></div>

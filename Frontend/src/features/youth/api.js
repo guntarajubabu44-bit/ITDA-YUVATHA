@@ -5,8 +5,51 @@ export async function fetchYouthDashboard() {
   return data
 }
 
+export async function fetchDashboardApplications() {
+  const { data } = await api.get('/student/applications')
+  const statusMap = {
+    submitted: 'applied',
+    under_itda_review: 'under_review',
+    itda_verified: 'under_review',
+    more_info_needed: 'under_review',
+    state_approved: 'selected',
+    itda_rejected: 'rejected',
+    state_rejected: 'rejected',
+  }
+  return {
+    ...data,
+    items: data.items.map((application) => ({
+      ...application,
+      title: application.scheme?.title || application.title || application.opportunityTitle || '',
+      status: statusMap[application.status] || application.status,
+    })),
+  }
+}
+
 export async function fetchYouthProfile() {
   const { data } = await api.get('/youth/profile')
+  return data
+}
+
+export async function fetchYouthDocuments() {
+  const { data } = await api.get('/youth/documents')
+  return data
+}
+
+export async function uploadYouthDocument({ file, documentType }) {
+  const { data } = await api.post('/youth/documents', file, {
+    headers: {
+      'Content-Type': file.type || 'application/octet-stream',
+      'X-Document-Type': documentType,
+      'X-File-Name': encodeURIComponent(file.name),
+      'X-File-Type': file.type,
+    },
+  })
+  return data
+}
+
+export async function fetchYouthDocumentDownload(id) {
+  const { data } = await api.get(`/youth/documents/${encodeURIComponent(id)}/download`)
   return data
 }
 
@@ -21,13 +64,32 @@ export async function requestAccountDeletion() {
 }
 
 export async function fetchApplications() {
-  const { data } = await api.get('/applications')
-  return data
+  const { data } = await api.get('/student/applications')
+  return {
+    ...data,
+    items: data.items.map((application) => ({
+      ...application,
+      title: application.scheme?.title || application.title || application.opportunityTitle || '',
+      itdaName: application.itdaName || '',
+      documentsReceived: application.documents?.length || 0,
+      createdAt: application.submittedAt,
+      isDemo: false,
+    })),
+    isDemo: false,
+  }
 }
 
 export async function fetchApplication(id) {
-  const { data } = await api.get(`/applications/${encodeURIComponent(id)}`)
-  return data
+  const { data } = await api.get(`/student/applications/${encodeURIComponent(id)}`)
+  const application = data.application
+  return {
+    ...application,
+    title: application.scheme?.title || application.title || application.opportunityTitle || '',
+    itdaName: application.itdaName || '',
+    documentsReceived: application.documents?.length || 0,
+    isDemo: false,
+    timeline: (application.timeline || []).map((item) => ({ ...item, date: item.at || item.date })),
+  }
 }
 
 export async function withdrawApplication(id) {
@@ -37,13 +99,14 @@ export async function withdrawApplication(id) {
 
 export async function submitApplication(values) {
   const formData = new FormData()
-  formData.append('opportunityId', values.opportunityId)
-  formData.append('answers', JSON.stringify(values.answers || {}))
-  values.documents.forEach((file) => formData.append('documents', file))
-  const { data } = await api.post('/applications', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  })
-  return data
+  const documentTypes = values.documents.map((document) => document.type)
+  formData.append('documentTypes', JSON.stringify(documentTypes))
+  values.documents.forEach(({ file }) => formData.append('documents', file))
+  const { data } = await api.post(
+    `/student/schemes/${encodeURIComponent(values.opportunityId)}/applications`,
+    formData,
+  )
+  return data.application
 }
 
 export async function fetchSavedOpportunities() {
@@ -63,10 +126,5 @@ export async function removeSavedOpportunity(id) {
 
 export async function checkEligibility(values) {
   const { data } = await api.post('/ai/eligibility', values)
-  return data
-}
-
-export async function signInAsDemoYouth() {
-  const { data } = await api.post('/auth/demo-youth')
   return data
 }

@@ -4,8 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button, Card, Drawer, EmptyState, ErrorState, Input, Pagination, Select, Skeleton } from '../../components/ui'
-import { fetchItdas } from '../itda/api'
-import { fetchOpportunities } from './api'
+import { fetchOpportunities, fetchOpportunityItdas } from './api'
 import OpportunityCard from './OpportunityCard'
 import OpportunityFilters from './OpportunityFilters'
 
@@ -72,7 +71,7 @@ export default function OpportunityListPage({ type = 'all' }) {
   })
   const itdasQuery = useQuery({
     queryKey: ['itdas', 'filter-options'],
-    queryFn: () => fetchItdas({ page: 1, limit: 50 }),
+    queryFn: fetchOpportunityItdas,
   })
 
   const updateFilter = (key, value) => {

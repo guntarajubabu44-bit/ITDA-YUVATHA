@@ -28,6 +28,37 @@ export async function fetchAdminOpportunities(user, params = {}) {
 }
 
 export async function createAdminOpportunity(user, values) {
+  const targeting = values.targeting || {}
+  const target = {
+    itdaIds: targeting.itdaIds || [],
+    mandalIds: targeting.mandalIds || [],
+    panchayatIds: targeting.panchayatIds || [],
+    gramPanchayatIds: targeting.gramPanchayatIds || [],
+    villageIds: targeting.villageIds || [],
+    ageMin: targeting.ageMin,
+    ageMax: targeting.ageMax,
+    qualifications: targeting.qualifications || [],
+    interests: targeting.interests || [],
+    gender: targeting.gender || '',
+  }
+  if (values.type === 'training') {
+    const { data } = await api.post('/admin/trainings', {
+      title: values.title,
+      description: values.description,
+      startsAt: values.startDate || null,
+      target,
+    }, { params: scopedParams(user) })
+    return data
+  }
+  if (values.type === 'notification') {
+    const { data } = await api.post('/admin/notifications', {
+      title: values.title,
+      message: values.description,
+      target,
+    }, { params: scopedParams(user) })
+    return data
+  }
+
   const formData = new FormData()
   Object.entries(values).forEach(([key, value]) => {
     if (key === 'document') {
@@ -106,6 +137,17 @@ export async function fetchAdminMandals(user, params = {}) {
     ...(Array.isArray(params.itdaIds) ? { itdaIds: JSON.stringify(params.itdaIds) } : {}),
   }
   const { data } = await api.get('/admin/master/mandals', { params: scopedParams(user, search) })
+  return data
+}
+
+export async function uploadAdminLocations(user, file, type, itdaId) {
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('type', type)
+  const { data } = await api.post('/admin/locations/import', formData, {
+    params: scopedParams(user, { itdaId }),
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
   return data
 }
 

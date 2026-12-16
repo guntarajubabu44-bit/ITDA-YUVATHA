@@ -5,6 +5,7 @@ import MainLayout from '../components/layout/MainLayout'
 import { Skeleton } from '../components/ui'
 import ErrorBoundary from './ErrorBoundary'
 import ProtectedRoute from './ProtectedRoute'
+import { useAuthStore } from './store'
 
 const HomePage = lazy(() => import('../pages/HomePage'))
 const StyleguidePage = lazy(() => import('../pages/StyleguidePage'))
@@ -20,6 +21,7 @@ const NotificationsPage = lazy(() => import('../features/notifications/Notificat
 const NotificationPreferencesPage = lazy(() => import('../features/notifications/NotificationPreferencesPage'))
 const DashboardPage = lazy(() => import('../features/youth/DashboardPage'))
 const ProfilePage = lazy(() => import('../features/youth/ProfilePage'))
+const StudentSettingsPage = lazy(() => import('../features/youth/StudentSettingsPage'))
 const ApplicationsPage = lazy(() => import('../features/youth/ApplicationsPage'))
 const ApplicationDetailPage = lazy(() => import('../features/youth/ApplicationDetailPage'))
 const ApplyPage = lazy(() => import('../features/youth/ApplyPage'))
@@ -29,10 +31,19 @@ const AdminYouthPage = lazy(() => import('../features/admin/AdminYouthPage'))
 const AdminOpportunityFormPage = lazy(() => import('../features/admin/AdminOpportunityFormPage'))
 const AdminManagePage = lazy(() => import('../features/admin/AdminManagePage'))
 const AdminApplicationsPage = lazy(() => import('../features/admin/AdminApplicationsPage'))
+const StateAdminApplicationsPage = lazy(() => import('../features/admin/StateAdminApplicationsPage'))
 const AdminReportsPage = lazy(() => import('../features/admin/AdminReportsPage'))
+const AdminSchemesPage = lazy(() => import('../features/admin/AdminSchemesPage'))
+const AdminSettingsPage = lazy(() => import('../features/admin/AdminSettingsPage'))
+const AdminProfilePage = lazy(() => import('../features/admin/AdminProfilePage'))
 const AdminMastersPage = lazy(() => import('../features/admin/AdminMastersPage'))
 const AdminUsersPage = lazy(() => import('../features/admin/AdminUsersPage'))
 const AdminAuditPage = lazy(() => import('../features/admin/AdminAuditPage'))
+
+function RoleApplicationsPage() {
+  const user = useAuthStore((state) => state.user)
+  return user?.role === 'state_admin' ? <StateAdminApplicationsPage /> : <AdminApplicationsPage />
+}
 
 function RouteFallback() {
   const { t } = useTranslation()
@@ -65,16 +76,23 @@ export default function AppRouter() {
             <Route path="itdas/:slug" element={<ItdaDetailPage />} />
             <Route path="styleguide" element={<StyleguidePage />} />
             <Route path="login" element={<AuthPage />} />
+            <Route path="student/login" element={<AuthPage />} />
             <Route path="register" element={<AuthPage />} />
             <Route path="help" element={<HelpPage />} />
             <Route path="contact" element={<HelpPage />} />
+            <Route path="admin/login" element={<AuthPage />} />
+            <Route path="super-admin/login" element={<AuthPage />} />
+            <Route path="admin/activate" element={<AuthPage />} />
             <Route path="privacy" element={<SectionPage titleKey="layout.privacy" />} />
-            <Route element={<ProtectedRoute roles={['youth', 'itda_admin', 'state_admin']} />}>
+            <Route element={<ProtectedRoute roles={['student', 'youth', 'itda_admin', 'state_admin']} />}>
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="notification-preferences" element={<NotificationPreferencesPage />} />
             </Route>
-            <Route element={<ProtectedRoute roles={['youth']} />}>
+            <Route element={<ProtectedRoute roles={['student', 'youth']} />}>
               <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="student/dashboard" element={<DashboardPage />} />
+              <Route path="student/settings" element={<StudentSettingsPage />} />
+              <Route path="settings" element={<StudentSettingsPage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="applications" element={<ApplicationsPage />} />
               <Route path="applications/:id" element={<ApplicationDetailPage />} />
@@ -90,14 +108,23 @@ export default function AppRouter() {
               <Route path="youth" element={<AdminYouthPage />} />
               <Route path="create" element={<AdminOpportunityFormPage />} />
               <Route path="manage" element={<AdminManagePage />} />
-              <Route path="applications" element={<AdminApplicationsPage />} />
+              <Route path="applications" element={<RoleApplicationsPage />} />
               <Route path="reports" element={<AdminReportsPage />} />
+              <Route path="schemes" element={<AdminSchemesPage />} />
+              <Route path="settings" element={<AdminSettingsPage />} />
+              <Route path="profile" element={<AdminProfilePage />} />
               <Route path="audit" element={<AdminAuditPage />} />
-              <Route element={<ProtectedRoute roles={['state_admin']} />}>
+              <Route element={<ProtectedRoute roles={['super_admin']} />}>
                 <Route path="masters" element={<AdminMastersPage />} />
                 <Route path="users" element={<AdminUsersPage />} />
               </Route>
               <Route path="*" element={<NotFoundPage />} />
+            </Route>
+          </Route>
+          <Route element={<ProtectedRoute roles={['state_admin']} />}>
+            <Route path="super-admin" element={<AdminLayout />}>
+              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="dashboard" element={<AdminDashboardPage superAdmin />} />
             </Route>
           </Route>
         </Routes>

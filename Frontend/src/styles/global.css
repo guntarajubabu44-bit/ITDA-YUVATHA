@@ -23,6 +23,51 @@ html[lang="te"] {
   font-family: "Noto Sans Telugu", Inter, sans-serif;
 }
 
+html[data-text-size="large"] {
+  font-size: 112.5%;
+}
+
+html[data-text-size="larger"] {
+  font-size: 125%;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  color: #e2e8f0;
+  background: #0f172a;
+}
+
+html[data-theme="dark"] body {
+  background: #0f172a;
+  color: #e2e8f0;
+}
+
+html[data-theme="dark"] :is(.bg-white, .bg-canvas) {
+  background-color: #111827 !important;
+}
+
+html[data-theme="dark"] :is(.bg-slate-50, .bg-forest-50, .bg-forest-50\/60) {
+  background-color: #1e293b !important;
+}
+
+html[data-theme="dark"] :is(.text-ink, .text-forest-800, .text-forest-700) {
+  color: #e2e8f0 !important;
+}
+
+html[data-theme="dark"] .text-muted {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] :is(input, select, textarea) {
+  border-color: #475569;
+  background-color: #1e293b;
+  color: #f8fafc;
+}
+
+html[data-theme="dark"] :is(.border-slate-100, .border-slate-200, .border-forest-100, .border-forest-200) {
+  border-color: #334155 !important;
+}
+
 body {
   min-width: 320px;
   min-height: 100vh;
@@ -87,9 +132,7 @@ html[lang="te"] :is(h1, h2, h3, p, a, button, label, td, th) {
 
 @media print {
   .admin-print-hidden,
-  .admin-shell-header,
-  .admin-sidebar,
-  .admin-mobile-nav {
+  .admin-shell-header {
     display: none !important;
   }
 
@@ -97,7 +140,4 @@ html[lang="te"] :is(h1, h2, h3, p, a, button, label, td, th) {
     background: #fff !important;
   }
 
-  .admin-sidebar + div > main {
-    padding: 0 !important;
-  }
 }

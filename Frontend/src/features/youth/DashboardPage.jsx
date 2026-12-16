@@ -1,11 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, Bell, BriefcaseBusiness, CalendarDays, CircleUserRound } from 'lucide-react'
+import { ArrowRight, Bell, BriefcaseBusiness, CalendarDays, CircleUserRound, Clock3, Home, Settings } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Badge, Card, EmptyState, ErrorState, Skeleton } from '../../components/ui'
 import OpportunityCard from '../opportunities/OpportunityCard'
-import { fetchYouthDashboard } from './api'
-import EligibilityChecker from './EligibilityChecker'
+import { fetchDashboardApplications, fetchYouthDashboard } from './api'
 
 function DashboardLoading() {
   const { t } = useTranslation()
@@ -20,12 +19,31 @@ function DashboardLoading() {
 
 function formatDate(value, language) {
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(language === 'te' ? 'te-IN' : 'en-IN', { day: 'numeric', month: 'short' }).format(date)
+  const locale = language === 'te' ? 'te-IN' : language === 'hi' ? 'hi-IN' : 'en-IN'
+  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(date)
+}
+
+function applicationStatusVariant(status) {
+  if (status === 'selected' || status === 'shortlisted' || status === 'state_approved') return 'success'
+  if (status === 'under_review' || status === 'under_itda_review' || status === 'itda_verified' || status === 'more_info_needed') return 'warning'
+  if (status === 'rejected' || status === 'state_rejected' || status === 'itda_rejected') return 'danger'
+  return 'outline'
 }
 
 export default function DashboardPage() {
   const { t, i18n } = useTranslation()
-  const query = useQuery({ queryKey: ['youth', 'dashboard'], queryFn: fetchYouthDashboard })
+  const query = useQuery({
+    queryKey: ['youth', 'dashboard'],
+    queryFn: fetchYouthDashboard,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  })
+  const applicationsQuery = useQuery({
+    queryKey: ['youth', 'applications'],
+    queryFn: fetchDashboardApplications,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  })
 
   if (query.isLoading) return <DashboardLoading />
   if (query.isError) {
@@ -43,10 +61,15 @@ export default function DashboardPage() {
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{t('youth.dashboardTitle')}</h1>
           <p className="mt-3 leading-7 text-muted">{t('youth.dashboardDescription')}</p>
         </div>
-        {dashboard.isDemo && <Badge variant="warning">{t('data.sample')}</Badge>}
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to="/" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-forest-200 px-3 text-sm font-semibold text-forest-800 hover:bg-forest-50">
+            <Home className="h-4 w-4" aria-hidden="true" />{t('settings.home')}
+          </Link>
+          <Link to="/student/settings" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-forest-600 px-3 text-sm font-semibold text-white hover:bg-forest-700">
+            <Settings className="h-4 w-4" aria-hidden="true" />{t('nav.settings')}
+          </Link>
+        </div>
       </header>
-
-      {dashboard.isDemo && <p className="rounded-2xl border border-saffron-200 bg-saffron-50 p-4 text-sm leading-6 text-saffron-800">{t('data.sampleNotice')}</p>}
 
       <section className="grid gap-4 sm:grid-cols-3" aria-label={t('youth.quickLinks')}>
         <Link to="/profile" className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
@@ -94,6 +117,74 @@ export default function DashboardPage() {
         </Card>
       </section>
 
+      <section aria-labelledby="application-tracking-title">
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <Clock3 className="h-5 w-5 text-forest-700" aria-hidden="true" />
+                <h2 id="application-tracking-title" className="text-xl font-bold text-ink">
+                  {t('youth.trackingTitle')}
+                </h2>
+              </div>
+              <p className="mt-1 text-sm text-muted">{t('youth.trackingDescription')}</p>
+            </div>
+            <Link to="/applications" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-bold text-forest-700 hover:bg-forest-50">
+              {t('youth.viewAll')}<ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+
+          {applicationsQuery.isLoading ? (
+            <div className="mt-5 space-y-3" role="status" aria-label={t('styleguide.skeleton')}>
+              {[0, 1, 2].map((item) => <Skeleton key={item} className="h-20 rounded-2xl" />)}
+            </div>
+          ) : applicationsQuery.isError ? (
+            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+              <p>{applicationsQuery.error?.userMessage || t('errors.network')}</p>
+              <button type="button" className="mt-2 font-bold underline" onClick={() => applicationsQuery.refetch()}>
+                {t('styleguide.retry')}
+              </button>
+            </div>
+          ) : (applicationsQuery.data?.items || []).length ? (
+            <ul className="mt-4 divide-y divide-slate-100">
+              {(applicationsQuery.data.items || []).slice(0, 5).map((application) => {
+                const status = String(application.status || 'applied')
+                const title = application.title || application.scheme?.title || application.opportunityTitle || t('youth.myApplications')
+                const reference = application.applicationNo || application.id
+                return (
+                  <li key={application.id || reference} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={applicationStatusVariant(status)}>
+                          {t(`youth.statuses.${status}`, { defaultValue: status.replaceAll('_', ' ') })}
+                        </Badge>
+                        {reference && <span className="text-xs text-muted">{t('youth.referenceNumber')}: {reference}</span>}
+                      </div>
+                      <p className="mt-2 truncate font-semibold text-ink">{title}</p>
+                      <p className="mt-1 text-xs text-muted">
+                        {t('youth.submittedOn', { date: formatDate(application.submittedAt || application.createdAt, i18n.language) })}
+                      </p>
+                    </div>
+                    <Link
+                      to={`/applications/${encodeURIComponent(application.id)}`}
+                      className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-forest-200 px-4 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600"
+                    >
+                      {t('youth.trackingAction')}<ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <div className="mt-4">
+              <EmptyState title={t('youth.noApplications')}>
+                <Link to="/opportunities" className="font-bold text-forest-800 underline">{t('youth.browseOpportunities')}</Link>
+              </EmptyState>
+            </div>
+          )}
+        </Card>
+      </section>
+
       <section>
         <div className="mb-4 flex items-end justify-between gap-3">
           <div>
@@ -126,7 +217,13 @@ export default function DashboardPage() {
             </ul>
           ) : <p className="mt-4 text-sm text-muted">{t('youth.noDeadlines')}</p>}
         </Card>
-        <EligibilityChecker />
+        <Card>
+          <h2 className="text-xl font-bold text-ink">{t('youth.currentSchemesTitle')}</h2>
+          <p className="mt-2 text-sm leading-6 text-muted">{t('youth.currentSchemesDescription', { count: dashboard.recommendedOpportunities.length })}</p>
+          <Link to="/opportunities" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-bold text-forest-700 hover:bg-forest-50">
+            {t('youth.viewAll')}<ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </Card>
       </section>
 
       <div className="grid gap-3 sm:grid-cols-2">

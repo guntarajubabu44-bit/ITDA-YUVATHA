@@ -20,17 +20,17 @@ export default function StyleguidePage() {
   ]
 
   return (
-    <div className="container-page py-10 sm:py-14">
-      <header className="mb-9 max-w-3xl">
+    <div className="container-page py-6 sm:py-8">
+      <header className="mb-6 max-w-3xl">
         <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('styleguide.eyebrow')}</p>
-        <h1 className="mt-3 text-3xl font-extrabold leading-tight tracking-tight text-ink sm:text-5xl">{t('styleguide.title')}</h1>
-        <p className="mt-4 text-base leading-7 text-muted">{t('styleguide.description')}</p>
+        <h1 className="mt-2 text-2xl font-extrabold leading-tight tracking-tight text-ink sm:text-4xl">{t('styleguide.title')}</h1>
+        <p className="mt-2 text-sm leading-6 text-muted">{t('styleguide.description')}</p>
       </header>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Card>
-          <h2 className="text-lg font-bold text-ink">{t('styleguide.buttons')}</h2>
-          <div className="mt-5 flex flex-wrap gap-3">
+          <h2 className="text-base font-bold text-ink">{t('styleguide.buttons')}</h2>
+          <div className="mt-4 flex flex-wrap gap-2">
             <Button>{t('styleguide.primary')}</Button>
             <Button variant="secondary">{t('styleguide.secondary')}</Button>
             <Button variant="outline">{t('styleguide.outline')}</Button>
@@ -40,8 +40,8 @@ export default function StyleguidePage() {
         </Card>
 
         <Card>
-          <h2 className="text-lg font-bold text-ink">{t('styleguide.inputs')}</h2>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <h2 className="text-base font-bold text-ink">{t('styleguide.inputs')}</h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <Input label={t('styleguide.name')} placeholder={t('styleguide.namePlaceholder')} />
             <PasswordInput label={t('styleguide.password')} placeholder={t('styleguide.passwordPlaceholder')} />
             <Select label={t('styleguide.choose')} placeholder={t('styleguide.select')} options={options} />
@@ -51,8 +51,8 @@ export default function StyleguidePage() {
         </Card>
 
         <Card>
-          <h2 className="text-lg font-bold text-ink">{t('styleguide.options')}</h2>
-          <div className="mt-5 space-y-5">
+          <h2 className="text-base font-bold text-ink">{t('styleguide.options')}</h2>
+          <div className="mt-4 space-y-3">
             <MultiSelect label={t('styleguide.multiSelect')} options={options} value={interests} onChange={setInterests} />
             <Checkbox label={t('styleguide.checkLabel')} />
             <RadioGroup label={t('styleguide.radioLegend')} name="learning-mode" options={[
@@ -63,26 +63,26 @@ export default function StyleguidePage() {
         </Card>
 
         <Card>
-          <h2 className="text-lg font-bold text-ink">{t('styleguide.components')}</h2>
-          <div className="mt-5 flex flex-wrap items-center gap-2">
+          <h2 className="text-base font-bold text-ink">{t('styleguide.components')}</h2>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <Badge variant="success">{t('styleguide.badgeNew')}</Badge>
             <Badge variant="warning">{t('styleguide.badgeOpen')}</Badge>
             <Badge variant="danger">{t('styleguide.badgeClosed')}</Badge>
             <Badge variant="outline">{t('styleguide.outline')}</Badge>
           </div>
-          <Card className="mt-5 border-forest-100 bg-forest-50/40 shadow-none">
-            <h3 className="font-bold text-ink">{t('styleguide.cardTitle')}</h3>
-            <p className="mt-2 text-sm leading-6 text-muted">{t('styleguide.cardBody')}</p>
+          <Card className="mt-4 border-forest-100 bg-forest-50/40 p-3 shadow-none">
+            <h3 className="text-sm font-bold text-ink">{t('styleguide.cardTitle')}</h3>
+            <p className="mt-1 text-sm leading-5 text-muted">{t('styleguide.cardBody')}</p>
           </Card>
         </Card>
 
         <Card>
-          <h2 className="text-lg font-bold text-ink">{t('styleguide.feedback')}</h2>
-          <div className="mt-5 grid gap-4">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Skeleton className="h-20" />
-              <Skeleton className="h-20" />
-              <Skeleton className="h-20" />
+          <h2 className="text-base font-bold text-ink">{t('styleguide.feedback')}</h2>
+          <div className="mt-4 grid gap-3">
+            <div className="grid grid-cols-3 gap-2">
+              <Skeleton className="h-14" />
+              <Skeleton className="h-14" />
+              <Skeleton className="h-14" />
             </div>
             <EmptyState title={t('styleguide.emptyTitle')}>{t('styleguide.emptyBody')}</EmptyState>
             <ErrorState title={t('styleguide.errorTitle')} onRetry={() => setToastVisible(true)}>{t('styleguide.errorBody')}</ErrorState>
@@ -92,8 +92,8 @@ export default function StyleguidePage() {
         </Card>
 
         <Card>
-          <h2 className="text-lg font-bold text-ink">{t('styleguide.navigation')}</h2>
-          <div className="mt-5 space-y-6">
+          <h2 className="text-base font-bold text-ink">{t('styleguide.navigation')}</h2>
+          <div className="mt-4 space-y-4">
             <Tabs tabs={[
               { value: 'overview', label: t('styleguide.tabOverview') },
               { value: 'eligibility', label: t('styleguide.tabEligibility') },

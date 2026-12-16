@@ -7,6 +7,15 @@ import { fetchAdminApplications, fetchAdminOpportunities, updateAdminApplication
 
 const STATUSES = ['shortlisted', 'selected', 'rejected']
 
+function formatSubmittedDate(value, language) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat(language === 'te' ? 'te-IN' : 'en-IN', {
+    dateStyle: 'medium',
+  }).format(date)
+}
+
 export default function AdminApplicationsPage() {
   const { t, i18n } = useTranslation()
   const user = useAuthStore((state) => state.user)
@@ -37,13 +46,62 @@ export default function AdminApplicationsPage() {
     onError: (error) => setErrorMessage(error.userMessage || t('errors.genericBody')),
   })
 
-  if (query.isLoading || opportunitiesQuery.isLoading) return <div className="space-y-4" role="status" aria-label={t('styleguide.skeleton')}><Skeleton className="h-12 w-1/2" /><Skeleton className="h-80 rounded-3xl" /></div>
-  if (query.isError || opportunitiesQuery.isError) {
+  if (query.isLoading || (user?.role !== 'state_admin' && opportunitiesQuery.isLoading)) return <div className="space-y-4" role="status" aria-label={t('styleguide.skeleton')}><Skeleton className="h-12 w-1/2" /><Skeleton className="h-80 rounded-3xl" /></div>
+  if (query.isError || (user?.role !== 'state_admin' && opportunitiesQuery.isError)) {
     const error = query.error || opportunitiesQuery.error
     return <ErrorState title={t('errors.genericTitle')} onRetry={() => { query.refetch(); opportunitiesQuery.refetch() }}>{error?.userMessage || t('errors.network')}</ErrorState>
   }
 
-  const items = query.data.items || []
+  const pageData = query.data?.data || query.data || {}
+  const items = Array.isArray(pageData.items)
+    ? pageData.items
+    : Array.isArray(pageData.applications)
+      ? pageData.applications
+      : []
+  if (user?.role === 'state_admin') {
+    const totalApplications = pageData.pagination?.total ?? pageData.total ?? items.length
+    return (
+      <div className="space-y-6">
+        <header>
+          <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('admin.brand')}</p>
+          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink">Application details</h1>
+          <p className="mt-2 text-muted">Review applicant, scheme, ITDA, district, and submission status details.</p>
+        </header>
+        {pageData.isDemo && <p className="rounded-2xl border border-saffron-200 bg-saffron-50 p-4 text-sm leading-6 text-saffron-800">{t('data.sampleNotice')}</p>}
+        <Card className="flex items-center justify-between gap-3">
+          <p className="text-sm font-semibold text-muted">Total applications</p>
+          <p className="text-3xl font-extrabold text-ink">{Number(totalApplications).toLocaleString()}</p>
+        </Card>
+        <Card className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+              <thead className="bg-forest-50 text-xs uppercase tracking-wide text-forest-900">
+                <tr>
+                  {['Application', 'Applicant', 'Opportunity', 'ITDA', 'District', 'Status', 'Submitted'].map((column) => (
+                    <th key={column} scope="col" className="px-4 py-3">{column}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {items.map((application) => (
+                  <tr key={application.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 font-semibold text-ink">{application.applicationNo || application.id}</td>
+                    <td className="px-4 py-3">{application.youthName}</td>
+                    <td className="px-4 py-3">{application.opportunityTitle}</td>
+                    <td className="px-4 py-3">{application.itdaName || '—'}</td>
+                    <td className="px-4 py-3">{application.districtName || application.district || '—'}</td>
+                    <td className="px-4 py-3"><Badge variant={application.status === 'selected' || application.status === 'shortlisted' ? 'success' : application.status === 'rejected' ? 'danger' : 'warning'}>{t(`youth.statuses.${application.status}`, { defaultValue: application.status })}</Badge></td>
+                    <td className="px-4 py-3">{formatSubmittedDate(application.submittedAt || application.createdAt, i18n.language)}</td>
+                  </tr>
+                ))}
+                {!items.length && <tr><td colSpan="7" className="px-4 py-12 text-center text-muted">No applications found.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      </div>
+    )
+  }
   const options = (opportunitiesQuery.data.items || []).map((item) => ({ value: item.id, label: item.title }))
   const allVisibleSelected = items.length > 0 && items.every((item) => selectedIds.includes(item.id))
   const toggleOne = (id, checked) => setSelectedIds((current) => checked ? [...new Set([...current, id])] : current.filter((value) => value !== id))
@@ -58,7 +116,7 @@ export default function AdminApplicationsPage() {
         <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{t('admin.applications.title')}</h1>
         <p className="mt-2 text-muted">{t('admin.applications.description')}</p>
       </header>
-      {query.data.isDemo && <p className="rounded-2xl border border-saffron-200 bg-saffron-50 p-4 text-sm leading-6 text-saffron-800">{t('data.sampleNotice')}</p>}
+      {pageData.isDemo && <p className="rounded-2xl border border-saffron-200 bg-saffron-50 p-4 text-sm leading-6 text-saffron-800">{t('data.sampleNotice')}</p>}
 
       <Card className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:items-end">
         <Select label={t('admin.applications.filterOpportunity')} value={opportunityId} onChange={(event) => { setOpportunityId(event.target.value); setSelectedIds([]) }} options={options} placeholder={t('admin.applications.allOpportunities')} />

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, DatePicker, Select } from '../../components/ui'
 
 const categoryKeys = [
+  'sc', 'st', 'bc', 'oc',
   'group1', 'group2', 'group3', 'group4', 'upsc-appsc', 'banking',
   'skill-development', 'jobs', 'apprenticeships', 'job-fairs', 'sports-leadership',
 ]

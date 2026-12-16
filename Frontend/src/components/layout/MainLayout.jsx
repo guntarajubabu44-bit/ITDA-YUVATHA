@@ -4,6 +4,7 @@ import Footer from './Footer'
 import MobileBottomNav from './MobileBottomNav'
 import Navbar from './Navbar'
 import PwaInstallPrompt from './PwaInstallPrompt'
+import YuvathaAssistant from './YuvathaAssistant'
 
 export default function MainLayout() {
   const { t } = useTranslation()
@@ -17,6 +18,7 @@ export default function MainLayout() {
       <main id="main-content" tabIndex="-1" className="flex-1 outline-none"><Outlet /></main>
       <Footer />
       <MobileBottomNav />
+      <YuvathaAssistant />
     </div>
   )
 }

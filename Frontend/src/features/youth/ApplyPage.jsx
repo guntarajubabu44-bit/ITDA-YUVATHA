@@ -15,7 +15,7 @@ export default function ApplyPage() {
   const { id } = useParams()
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [documents, setDocuments] = useState([])
+  const [documents, setDocuments] = useState({})
   const [fileError, setFileError] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [application, setApplication] = useState(null)
@@ -36,30 +36,35 @@ export default function ApplyPage() {
     return getEligibility(profileQuery.data, opportunityQuery.data)
   }, [profileQuery.data, opportunityQuery.data])
 
-  const onFilesSelected = (event) => {
-    const selected = Array.from(event.target.files || [])
-    const invalidType = selected.find((file) => !acceptedFileTypes.includes(file.type))
-    const tooLarge = selected.find((file) => file.size > maxFileSize)
-    if (invalidType) {
+  const onDocumentSelected = (type, event) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    if (!acceptedFileTypes.includes(file.type)) {
       setFileError(t('youth.invalidFileType'))
-      setDocuments([])
+      setDocuments((current) => ({ ...current, [type]: null }))
       event.target.value = ''
       return
     }
-    if (tooLarge) {
+    if (file.size > maxFileSize) {
       setFileError(t('youth.fileTooLarge'))
-      setDocuments([])
+      setDocuments((current) => ({ ...current, [type]: null }))
       event.target.value = ''
       return
     }
     setFileError('')
-    setDocuments(selected)
+    setDocuments((current) => ({ ...current, [type]: file }))
   }
+
+  const requiredDocuments = opportunityQuery.data?.requiredDocuments || []
+  const selectedDocuments = Object.entries(documents)
+    .filter(([, file]) => file)
+    .map(([type, file]) => ({ type, file }))
+  const missingRequiredDocuments = requiredDocuments.some((type) => !documents[type])
 
   const confirmApplication = () => {
     submitMutation.mutate({
       opportunityId: id,
-      documents,
+      documents: selectedDocuments,
       answers: {},
     })
   }
@@ -116,7 +121,7 @@ export default function ApplyPage() {
               {reasons.map((reason, index) => (
                 <li key={`${reason.key}-${index}`}>
                   {reason.key === 'age' && t('youth.reasonAge', { min: reason.min, max: reason.max })}
-                  {reason.key === 'qualification' && t('youth.reasonQualification', { qualification: t(`opportunities.qualifications.${reason.required}`) })}
+                  {reason.key === 'qualification' && t('youth.reasonQualification', { qualification: t(`opportunities.qualifications.${reason.required}`, { defaultValue: reason.required }) })}
                   {reason.key === 'itda' && t('youth.reasonItda')}
                   {reason.key === 'closed' && t('youth.reasonClosed')}
                 </li>
@@ -130,19 +135,28 @@ export default function ApplyPage() {
       <Card>
         <h2 className="text-xl font-bold text-ink">{t('youth.applicationDocuments')}</h2>
         <p className="mt-2 text-sm leading-6 text-muted">{t('youth.applicationDocumentsHint')}</p>
-        <label className="mt-4 flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-forest-300 bg-forest-50/50 px-4 py-3 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-within:ring-2 focus-within:ring-forest-600">
-          <Upload className="h-5 w-5" aria-hidden="true" />{t('youth.chooseFiles')}
-          <input type="file" className="sr-only" multiple accept=".pdf,.jpg,.jpeg,.png" onChange={onFilesSelected} aria-label={t('youth.chooseFiles')} />
-        </label>
+        {requiredDocuments.length ? (
+          <div className="mt-4 space-y-3">
+            {requiredDocuments.map((type) => (
+              <label key={type} className="block rounded-xl border border-slate-200 p-3">
+                <span className="text-sm font-semibold text-ink">{type}</span>
+                <span className="mt-2 flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-forest-800">
+                  <Upload className="h-5 w-5" aria-hidden="true" />{documents[type]?.name || t('youth.chooseFiles')}
+                  <input type="file" className="sr-only" accept=".pdf,.jpg,.jpeg,.png" onChange={(event) => onDocumentSelected(type, event)} aria-label={`${t('youth.chooseFiles')}: ${type}`} />
+                </span>
+              </label>
+            ))}
+          </div>
+        ) : <p className="mt-4 text-sm text-muted">{t('youth.noDocumentsRequired')}</p>}
         {fileError && <p role="alert" className="mt-2 text-sm text-red-700">{fileError}</p>}
-        {documents.length > 0 && <p className="mt-3 text-sm font-semibold text-ink">{t('youth.filesSelected', { count: documents.length })}</p>}
+        {selectedDocuments.length > 0 && <p className="mt-3 text-sm font-semibold text-ink">{t('youth.filesSelected', { count: selectedDocuments.length })}</p>}
         <p className="mt-3 text-xs leading-5 text-muted">{t('youth.uploadPrivacy')}</p>
       </Card>
 
       {submitMutation.isError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{submitMutation.error?.userMessage || t('errors.network')}</p>}
 
       <div className="flex flex-col gap-3 sm:flex-row">
-        <Button type="button" disabled={!eligibility?.eligible || Boolean(fileError)} onClick={() => setConfirmOpen(true)}>{t('youth.reviewAndSubmit')}</Button>
+        <Button type="button" disabled={!eligibility?.eligible || Boolean(fileError) || missingRequiredDocuments} onClick={() => setConfirmOpen(true)}>{t('youth.reviewAndSubmit')}</Button>
         <Link to={`/opportunities/${encodeURIComponent(id)}`} className="inline-flex min-h-12 items-center justify-center rounded-xl border border-forest-200 px-5 font-semibold text-forest-800 hover:bg-forest-50">{t('youth.backToOpportunity')}</Link>
       </div>
 
@@ -153,7 +167,7 @@ export default function ApplyPage() {
         <p className="leading-7">{t('youth.confirmApplicationBody', { title: opportunity.title })}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Badge variant="success">{t('youth.eligible')}</Badge>
-          <Badge variant="outline">{t('youth.filesSelected', { count: documents.length })}</Badge>
+          <Badge variant="outline">{t('youth.filesSelected', { count: selectedDocuments.length })}</Badge>
         </div>
       </Modal>
     </div>

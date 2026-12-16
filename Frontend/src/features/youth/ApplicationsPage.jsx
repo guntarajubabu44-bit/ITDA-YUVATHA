@@ -8,13 +8,14 @@ import { fetchApplications, withdrawApplication } from './api'
 
 function formatDate(value, language) {
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(language === 'te' ? 'te-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
+  const locale = language === 'te' ? 'te-IN' : language === 'hi' ? 'hi-IN' : 'en-IN'
+  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 }
 
 function statusVariant(status) {
-  if (status === 'selected' || status === 'shortlisted') return 'success'
-  if (status === 'under_review') return 'warning'
-  if (status === 'rejected') return 'danger'
+  if (status === 'selected' || status === 'shortlisted' || status === 'state_approved') return 'success'
+  if (status === 'under_review' || status === 'under_itda_review' || status === 'itda_verified' || status === 'more_info_needed') return 'warning'
+  if (status === 'rejected' || status === 'state_rejected' || status === 'itda_rejected') return 'danger'
   return 'outline'
 }
 
@@ -66,7 +67,7 @@ export default function ApplicationsPage() {
                 <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted">
                   <span className="inline-flex items-center gap-2"><MapPin className="h-4 w-4 text-forest-600" aria-hidden="true" />{application.itdaName || t('data.notAvailable')}</span>
                   <span className="inline-flex items-center gap-2"><CalendarDays className="h-4 w-4 text-forest-600" aria-hidden="true" />{t('youth.submittedOn', { date: formatDate(application.submittedAt, i18n.language) })}</span>
-                  <span>{t('youth.referenceNumber')}: {application.id}</span>
+                  <span>{t('youth.referenceNumber')}: {application.applicationNo || application.id}</span>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">

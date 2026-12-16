@@ -36,6 +36,7 @@ export const demoAdminApplications = Array.from({ length: 32 }, (_, index) => {
     youthName: youth.fullName,
     itdaId: youth.itdaId,
     itdaName: youth.itdaName,
+    districtName: mockItdas.find((item) => item.id === youth.itdaId)?.district || '',
     mandalName: youth.mandalName,
     opportunityId: opportunity.id,
     opportunityTitle: opportunity.title,

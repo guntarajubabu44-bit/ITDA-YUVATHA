@@ -1,0 +1,32 @@
+{
+  "name": "yuvatha",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "server",
+    "client-student",
+    "client-admin"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,client -c green,blue \"npm run dev -w server\" \"npm --prefix Frontend run dev\"",
+    "build": "npm run build -w client-student && npm run build -w client-admin",
+    "test": "npm run test -w server && npm run test -w client-student && npm run test -w client-admin",
+    "lint": "eslint server/src server/jest server/jest.config.js client-student/src client-admin/src",
+    "format": "prettier --write server/src server/jest server/jest.config.js client-student/src client-admin/src README.md docs/security-checklist.md eslint.config.js .prettierrc.json",
+    "format:check": "prettier --check server/src server/jest server/jest.config.js client-student/src client-admin/src README.md docs/security-checklist.md eslint.config.js .prettierrc.json"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "concurrently": "^9.2.1",
+    "eslint": "^9.39.1",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^16.5.0",
+    "prettier": "^3.6.2"
+  }
+}

@@ -1,17 +1,24 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
-import { Bell, Check, ChevronDown, Leaf, Menu, UserRound, X } from 'lucide-react'
+import { Bell, Check, ChevronDown, Leaf, LogOut, Menu, Settings, ShieldCheck, UserRound, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../../app/store'
+import useLogout from '../../app/useLogout'
 import { useNotifications } from '../../features/notifications/NotificationsProvider'
 import LanguageToggle from './LanguageToggle'
-import LowBandwidthToggle from './LowBandwidthToggle'
 
 export default function Navbar() {
   const { t } = useTranslation()
   const [menuOpen, setMenuOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const user = useAuthStore((state) => state.user)
+  const isAdmin = ['itda_admin', 'state_admin'].includes(user?.role)
+  const isStudent = ['student', 'youth'].includes(user?.role)
+  const { logout, isLoggingOut } = useLogout()
+  const [logoutError, setLogoutError] = useState('')
+  const adminPath = user?.role === 'state_admin'
+    ? '/super-admin/dashboard'
+    : isAdmin ? '/admin/dashboard' : '/admin/login'
   const { notifications, unreadCount, previewLoading, previewError } = useNotifications()
   const links = [
     { to: '/', label: t('nav.home') },
@@ -22,6 +29,12 @@ export default function Navbar() {
 
   const closeMenu = () => setMenuOpen(false)
   const navClass = ({ isActive }) => `flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 ${isActive ? 'bg-forest-50 text-forest-800' : 'text-muted hover:bg-forest-50 hover:text-forest-800'}`
+
+  useEffect(() => {
+    const showLogoutError = (event) => setLogoutError(event.detail)
+    window.addEventListener('yuvatha:logout-error', showLogoutError)
+    return () => window.removeEventListener('yuvatha:logout-error', showLogoutError)
+  }, [])
 
   return (
     <header className="sticky top-0 z-40 border-b border-forest-100/80 bg-white/95 backdrop-blur">
@@ -37,9 +50,15 @@ export default function Navbar() {
 
         <div className="hidden items-center gap-2 sm:flex">
           <LanguageToggle />
-          <LowBandwidthToggle />
+          <Link to={adminPath} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />{t('nav.admin')}
+          </Link>
+          {!user && <Link to="/super-admin/login" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600"><ShieldCheck className="h-4 w-4" aria-hidden="true" />Super Admin</Link>}
           {user ? (
             <>
+              {isStudent && <Link to="/student/settings" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
+                <Settings className="h-4 w-4" aria-hidden="true" />{t('nav.settings')}
+              </Link>}
               <div className="relative">
                 <button type="button" onClick={() => setNotificationsOpen((open) => !open)} aria-expanded={notificationsOpen} aria-label={t('nav.unread', { count: unreadCount })} className="relative grid h-11 w-11 place-items-center rounded-xl text-muted hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
                   <Bell className="h-5 w-5" aria-hidden="true" />
@@ -73,10 +92,13 @@ export default function Navbar() {
               <Link to="/profile" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-forest-100 px-3 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
                 <UserRound className="h-4 w-4" aria-hidden="true" />{t('nav.profile')}<ChevronDown className="h-4 w-4" aria-hidden="true" />
               </Link>
+              <button type="button" onClick={logout} disabled={isLoggingOut} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-forest-100 px-3 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 disabled:opacity-60">
+                <LogOut className="h-4 w-4" aria-hidden="true" />{t('nav.logout')}
+              </button>
             </>
           ) : (
             <>
-              <Link to="/login" className="inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">{t('nav.login')}</Link>
+              <Link to="/student/login" className="inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">{t('nav.login')}</Link>
               <Link to="/register" className="inline-flex min-h-11 items-center rounded-xl bg-forest-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-forest-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2">{t('nav.register')}</Link>
             </>
           )}
@@ -94,23 +116,29 @@ export default function Navbar() {
         <div className="border-t border-forest-100 bg-white px-4 pb-4 pt-2 sm:hidden">
           <nav aria-label={t('styleguide.navigation')} className="container-page grid gap-1">
             {links.map((link) => <NavLink key={link.to} to={link.to} end={link.to === '/'} className={navClass} onClick={closeMenu}>{link.label}</NavLink>)}
+            <NavLink to={adminPath} className={navClass} onClick={closeMenu}>
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />{t('nav.admin')}
+            </NavLink>
             {user ? (
               <>
                 <NavLink to="/notifications" className={navClass} onClick={closeMenu}>{t('nav.notifications')} {unreadCount > 0 && <span className="ml-auto rounded-full bg-saffron-100 px-2 py-0.5 text-xs text-ink">{unreadCount > 99 ? '99+' : unreadCount}</span>}</NavLink>
+                {isStudent && <NavLink to="/student/settings" className={navClass} onClick={closeMenu}>{t('nav.settings')}</NavLink>}
                 <NavLink to="/profile" className={navClass} onClick={closeMenu}>{t('nav.profile')}</NavLink>
+                <button type="button" disabled={isLoggingOut} onClick={() => { closeMenu(); logout() }} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold text-forest-800 hover:bg-forest-50 disabled:opacity-60">
+                  <LogOut className="h-4 w-4" aria-hidden="true" />{t('nav.logout')}
+                </button>
               </>
             ) : (
               <div className="mt-2 grid grid-cols-2 gap-2">
-                <Link to="/login" onClick={closeMenu} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-forest-200 px-4 text-sm font-semibold text-forest-800">{t('nav.login')}</Link>
+                <Link to="/student/login" onClick={closeMenu} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-forest-200 px-4 text-sm font-semibold text-forest-800">{t('nav.login')}</Link>
                 <Link to="/register" onClick={closeMenu} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-forest-600 px-4 text-sm font-semibold text-white">{t('nav.register')}</Link>
+                <Link to="/super-admin/login" onClick={closeMenu} className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-xl border border-forest-200 px-4 text-sm font-semibold text-forest-800">Super Admin sign in</Link>
               </div>
             )}
-            <div className="mt-2 border-t border-forest-100 pt-2">
-              <LowBandwidthToggle menu />
-            </div>
           </nav>
         </div>
       )}
+      {logoutError && <p role="alert" className="container-page pb-3 text-sm text-red-700">{logoutError}</p>}
     </header>
   )
 }

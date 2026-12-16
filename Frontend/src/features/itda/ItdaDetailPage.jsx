@@ -34,6 +34,7 @@ export default function ItdaDetailPage() {
   const itda = query.data
   const mandals = itda.mandals || []
   const trainings = itda.activeTrainings || []
+  const villageCount = mandals.reduce((count, mandal) => count + (mandal.villages?.length || 0), 0)
 
   return (
     <article className="container-page py-8 sm:py-12">
@@ -55,11 +56,42 @@ export default function ItdaDetailPage() {
         <Card>
           <h2 className="text-xl font-bold text-ink">{t('itda.about')}</h2>
           <p className="mt-3 leading-7 text-muted">{itda.about || t('data.noData')}</p>
+          {itda.villageData?.year && (
+            <div className="mt-5 space-y-2 rounded-xl bg-forest-50 p-4 text-sm leading-6 text-forest-950">
+              <p>{t('itda.censusRecordSummary', { year: itda.villageData.year, mandals: mandals.length, villages: villageCount })}</p>
+              {itda.villageData.yetapakaBoundaryNote && <p>{itda.villageData.yetapakaBoundaryNote}</p>}
+              {itda.villageData.sourceUrl && <a href={itda.villageData.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-semibold underline">{t('itda.censusSource')}</a>}
+            </div>
+          )}
           <div className="mt-7 border-t border-slate-100 pt-5">
             <h3 className="text-lg font-bold text-ink">{t('itda.mandals')}</h3>
             {mandals.length ? (
               <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                {mandals.map((mandal) => <li key={mandal.id} className="flex min-h-11 items-center gap-2 rounded-xl bg-canvas px-3 text-sm text-ink"><MapPin className="h-4 w-4 shrink-0 text-forest-600" aria-hidden="true" />{mandal.name}</li>)}
+                {mandals.map((mandal) => (
+                  <li key={mandal.id} className="rounded-xl bg-canvas px-3 py-2 text-sm text-ink">
+                    {mandal.villages?.length ? (
+                      <details>
+                        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
+                          <MapPin className="h-4 w-4 shrink-0 text-forest-600" aria-hidden="true" />
+                          <span className="flex-1">{mandal.name}</span>
+                          <span className="text-xs font-medium text-muted">{t('itda.villageCount', { count: mandal.villages.length })}</span>
+                        </summary>
+                        <ul className="space-y-1 border-t border-slate-200 py-2">
+                          {mandal.villages.map((village) => (
+                            <li key={village.id} className="flex min-h-9 items-center justify-between gap-3 pl-6">
+                              <span>{village.name}</span>
+                              <span className="shrink-0 text-xs text-muted">{village.censusCode || village.id}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : (
+                      <div className="flex min-h-11 items-center gap-2">
+                        <MapPin className="h-4 w-4 shrink-0 text-forest-600" aria-hidden="true" />{mandal.name}
+                      </div>
+                    )}
+                  </li>
+                ))}
               </ul>
             ) : <p className="mt-2 text-sm text-muted">{t('itda.noMandals')}</p>}
           </div>

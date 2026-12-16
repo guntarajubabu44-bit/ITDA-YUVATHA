@@ -235,7 +235,7 @@ export function Badge({ variant = 'default', children, className }) {
 }
 
 export function Card({ className, children, ...props }) {
-  return <div className={cx('rounded-3xl border border-slate-100 bg-white p-5 shadow-card sm:p-6', className)} {...props}>{children}</div>
+  return <div className={cx('rounded-2xl border border-slate-100 bg-white p-4 shadow-card sm:p-5', className)} {...props}>{children}</div>
 }
 
 export function Tabs({ tabs, value, onChange, children, className }) {

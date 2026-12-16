@@ -6,11 +6,32 @@ import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
 import { Button, Card, ConfirmDialog, ErrorState, Input, Select, Toast } from '../../components/ui'
 import LanguageToggle from '../../components/layout/LanguageToggle'
-import { fetchItda, fetchItdas } from '../itda/api'
-import { fetchYouthProfile, requestAccountDeletion, updateYouthProfile } from './api'
+import SearchableLocationSelect from '../itda/SearchableLocationSelect'
+import {
+  fetchItda,
+  fetchItdaMandals,
+  fetchItdas,
+  fetchMandalPanchayats,
+  fetchPanchayatVillages,
+} from '../itda/api'
+import {
+  fetchYouthDocumentDownload,
+  fetchYouthDocuments,
+  fetchYouthProfile,
+  requestAccountDeletion,
+  updateYouthProfile,
+  uploadYouthDocument,
+} from './api'
 
 const interestValues = ['group1', 'group2', 'group3', 'group4', 'upsc-appsc', 'banking', 'skill-development', 'jobs', 'apprenticeships', 'job-fairs', 'sports-leadership']
 const preferenceChannels = ['dashboard', 'sms', 'whatsapp', 'email', 'push']
+const documentTypeValues = ['aadhaar', 'identity', 'caste', 'education', 'other']
+const acceptedDocumentTypes = ['application/pdf', 'image/jpeg', 'image/png']
+const maximumDocumentSize = 5 * 1024 * 1024
+
+function locationLabel(location, language) {
+  return language === 'te' && location?.nameTe ? location.nameTe : location?.name || ''
+}
 
 function calculateAge(dateOfBirth) {
   const birth = new Date(`${dateOfBirth}T00:00:00`)
@@ -22,11 +43,15 @@ function calculateAge(dateOfBirth) {
 }
 
 export default function ProfilePage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleteRequested, setDeleteRequested] = useState(false)
+  const [activeDocumentTab, setActiveDocumentTab] = useState('upload')
+  const [documentType, setDocumentType] = useState('identity')
+  const [documentError, setDocumentError] = useState('')
   const profileQuery = useQuery({ queryKey: ['youth', 'profile'], queryFn: fetchYouthProfile })
+  const documentsQuery = useQuery({ queryKey: ['youth', 'documents'], queryFn: fetchYouthDocuments })
   const itdasQuery = useQuery({ queryKey: ['itdas', 'profile-options'], queryFn: () => fetchItdas({ page: 1, limit: 50 }) })
 
   const schema = useMemo(() => z.object({
@@ -38,6 +63,9 @@ export default function ProfilePage() {
     district: z.string().trim().min(2, t('youth.validation.district')),
     itdaSlug: z.string().min(1, t('youth.validation.itda')),
     mandalId: z.string().min(1, t('youth.validation.mandal')),
+    gramPanchayatId: z.string().optional(),
+    panchayatId: z.string().optional(),
+    villageId: z.string().optional(),
     village: z.string().trim().min(2, t('youth.validation.village')),
     qualification: z.string().min(1, t('youth.validation.qualification')),
     specialization: z.string().trim(),
@@ -47,7 +75,7 @@ export default function ProfilePage() {
     notificationPreferences: z.object(Object.fromEntries(preferenceChannels.map((channel) => [channel, z.boolean()]))),
   }), [t])
 
-  const { register, control, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm({
+  const { register, control, handleSubmit, reset, setValue, setError, watch, formState: { errors } } = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
       fullName: '',
@@ -58,6 +86,9 @@ export default function ProfilePage() {
       district: '',
       itdaSlug: '',
       mandalId: '',
+      gramPanchayatId: '',
+      panchayatId: '',
+      villageId: '',
       village: '',
       qualification: '',
       specialization: '',
@@ -69,11 +100,46 @@ export default function ProfilePage() {
   })
 
   const selectedItdaSlug = watch('itdaSlug')
+  const selectedItdaOption = itdasQuery.data?.items?.find((itda) => itda.slug === selectedItdaSlug)
   const itdaDetailQuery = useQuery({
     queryKey: ['itda', 'profile-mandals', selectedItdaSlug],
     queryFn: () => fetchItda(selectedItdaSlug),
     enabled: Boolean(selectedItdaSlug),
   })
+  const mandalsQuery = useQuery({
+    queryKey: ['location', 'profile-mandals', selectedItdaSlug],
+    queryFn: () => fetchItdaMandals(selectedItdaOption?.locationId || selectedItdaSlug),
+    enabled: Boolean(selectedItdaSlug),
+  })
+  const normalizedMandals = mandalsQuery.data?.items || []
+  const legacyMandals = itdaDetailQuery.data?.mandals || []
+  const mandals = normalizedMandals.length
+    ? normalizedMandals.map((mandal) => ({
+      ...legacyMandals.find((legacyMandal) => legacyMandal.id === mandal.id),
+      ...mandal,
+    }))
+    : legacyMandals
+  const selectedMandalId = watch('mandalId')
+  const selectedMandal = mandals.find((mandal) => mandal.id === selectedMandalId)
+  const requiresGramPanchayatHierarchy = Boolean(selectedMandal?.hasGramPanchayatHierarchy || selectedMandal?.lgdCode)
+  const selectedPanchayatId = watch('gramPanchayatId') || watch('panchayatId')
+  const panchayatsQuery = useQuery({
+    queryKey: ['location', 'profile-panchayats', selectedMandalId],
+    queryFn: () => fetchMandalPanchayats(selectedMandalId),
+    enabled: Boolean(selectedMandalId && requiresGramPanchayatHierarchy),
+  })
+  const panchayats = panchayatsQuery.data?.items || []
+  const selectedPanchayat = panchayats.find((panchayat) => panchayat.id === selectedPanchayatId)
+  const villagesQuery = useQuery({
+    queryKey: ['location', 'profile-villages', selectedPanchayatId],
+    queryFn: () => fetchPanchayatVillages(selectedPanchayatId),
+    enabled: Boolean(selectedPanchayat),
+  })
+  const normalizedVillages = villagesQuery.data?.items || []
+  const legacyVillageOptions = selectedMandal?.villages || []
+  const villages = selectedPanchayat ? normalizedVillages : legacyVillageOptions
+  const hasCensusVillageList = [2011, 2025].includes(itdaDetailQuery.data?.villageData?.year)
+    && Boolean(legacyVillageOptions.length)
 
   useEffect(() => {
     if (!profileQuery.data) return
@@ -81,6 +147,10 @@ export default function ProfilePage() {
     reset({
       ...profile,
       itdaSlug: profile.itdaSlug || profile.itdaId,
+      mandalId: profile.mandalId || profile.location?.mandalId || profile.censusLocation?.mandalCode || '',
+      gramPanchayatId: profile.gramPanchayatId || profile.location?.gramPanchayatId || '',
+      panchayatId: profile.location?.panchayatId || '',
+      villageId: profile.censusLocation?.villageRecordId || profile.villageId || profile.location?.villageId || '',
       skillsInput: (profile.skills || []).join(', '),
       interests: profile.interests || [],
       notificationPreferences: profile.notificationPreferences || {},
@@ -93,11 +163,23 @@ export default function ProfilePage() {
       reset({
         ...profile,
         itdaSlug: profile.itdaSlug || profile.itdaId,
+        mandalId: profile.mandalId || profile.location?.mandalId || profile.censusLocation?.mandalCode || '',
+        gramPanchayatId: profile.gramPanchayatId || profile.location?.gramPanchayatId || '',
+        panchayatId: profile.location?.panchayatId || '',
+        villageId: profile.censusLocation?.villageRecordId || profile.villageId || profile.location?.villageId || '',
         skillsInput: (profile.skills || []).join(', '),
         interests: profile.interests || [],
         notificationPreferences: profile.notificationPreferences || {},
       })
       queryClient.invalidateQueries({ queryKey: ['youth', 'dashboard'] })
+    },
+  })
+
+  const uploadMutation = useMutation({
+    mutationFn: uploadYouthDocument,
+    onSuccess: () => {
+      setDocumentError('')
+      queryClient.invalidateQueries({ queryKey: ['youth', 'documents'] })
     },
   })
 
@@ -110,9 +192,23 @@ export default function ProfilePage() {
   })
 
   const submit = (values) => {
-    const chosenItda = itdasQuery.data?.items?.find((itda) => itda.slug === values.itdaSlug)
-    const chosenMandal = itdaDetailQuery.data?.mandals?.find((mandal) => mandal.id === values.mandalId)
+    if (requiresGramPanchayatHierarchy && (!selectedPanchayat || !values.villageId)) {
+      setError('village', { type: 'manual', message: t('youth.validation.village') })
+      return
+    }
+    if (hasCensusVillageList && !values.villageId) {
+      setError('village', { type: 'manual', message: t('youth.validation.village') })
+      return
+    }
+    const chosenItda = selectedItdaOption
+    const chosenMandal = mandals.find((mandal) => mandal.id === values.mandalId)
+    const chosenVillage = selectedPanchayat
+      ? normalizedVillages.find((village) => village.id === values.villageId)
+      : hasCensusVillageList
+        ? legacyVillageOptions.find((village) => village.id === values.villageId)
+        : legacyVillageOptions.find((village) => village.id === values.village)
     const { skillsInput, ...profile } = values
+    delete profile.censusLocation
     updateMutation.mutate({
       ...profile,
       age: calculateAge(profile.dateOfBirth),
@@ -120,23 +216,69 @@ export default function ProfilePage() {
       itdaSlug: values.itdaSlug,
       itdaName: chosenItda?.name,
       mandal: chosenMandal?.name,
+      village: locationLabel(chosenVillage, i18n.language) || profile.village,
+      ...(hasCensusVillageList && chosenMandal && chosenVillage ? {
+        censusLocation: {
+          year: itdaDetailQuery.data.villageData.year,
+          mandalCode: chosenMandal.id,
+          villageRecordId: chosenVillage.id,
+        },
+      } : {}),
+      ...(selectedItdaOption?.locationId && requiresGramPanchayatHierarchy ? {
+        location: {
+          itdaId: selectedItdaOption.locationId,
+          mandalId: values.mandalId,
+          ...(selectedPanchayat?.type === 'gram_panchayat'
+            ? { gramPanchayatId: selectedPanchayatId }
+            : { panchayatId: selectedPanchayatId }),
+          villageId: values.villageId,
+        },
+      } : {}),
       skills: skillsInput.split(',').map((skill) => skill.trim()).filter(Boolean),
     })
+  }
+
+  const uploadSelectedDocument = (event) => {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (!file) return
+    if (!acceptedDocumentTypes.includes(file.type)) {
+      setDocumentError(t('youth.documentUploadFormatError'))
+      return
+    }
+    if (file.size > maximumDocumentSize) {
+      setDocumentError(t('youth.documentUploadSizeError'))
+      return
+    }
+    setDocumentError('')
+    uploadMutation.mutate({ file, documentType })
+  }
+
+  const downloadDocument = async (documentItem) => {
+    setDocumentError('')
+    try {
+      const { url } = await fetchYouthDocumentDownload(documentItem.id)
+      window.location.assign(url)
+    } catch (error) {
+      setDocumentError(error.userMessage || error.message || t('errors.network'))
+    }
   }
 
   if (profileQuery.isLoading || itdasQuery.isLoading) {
     return <div className="container-page space-y-4 py-10" role="status" aria-label={t('styleguide.skeleton')}><div className="h-10 w-1/2 animate-pulse rounded bg-slate-200" /><div className="h-[34rem] animate-pulse rounded-3xl bg-slate-200" /></div>
   }
-  if (profileQuery.isError || itdasQuery.isError) {
-    const error = profileQuery.error || itdasQuery.error
-    return <div className="container-page py-10"><ErrorState title={t('errors.genericTitle')} onRetry={() => { profileQuery.refetch(); itdasQuery.refetch() }}>{error?.userMessage || t('errors.network')}</ErrorState></div>
+  if (profileQuery.isError || itdasQuery.isError || mandalsQuery.isError || itdaDetailQuery.isError) {
+    const error = profileQuery.error || itdasQuery.error || mandalsQuery.error || itdaDetailQuery.error
+    return <div className="container-page py-10"><ErrorState title={t('errors.genericTitle')} onRetry={() => { profileQuery.refetch(); itdasQuery.refetch(); mandalsQuery.refetch(); itdaDetailQuery.refetch() }}>{error?.userMessage || t('errors.network')}</ErrorState></div>
   }
 
   const profile = profileQuery.data
   const genderOptions = ['female', 'male', 'nonBinary', 'preferNotToSay'].map((value) => ({ value, label: t(`youth.genders.${value}`) }))
   const qualificationOptions = ['10th', 'intermediate', 'diploma', 'degree', 'postgraduate'].map((value) => ({ value, label: t(`opportunities.qualifications.${value}`) }))
   const itdaOptions = itdasQuery.data.items.map((itda) => ({ value: itda.slug, label: itda.name }))
-  const mandalOptions = (itdaDetailQuery.data?.mandals || []).map((mandal) => ({ value: mandal.id, label: mandal.name }))
+  const mandalOptions = mandals.map((mandal) => ({ value: mandal.id, label: locationLabel(mandal, i18n.language) }))
+  const panchayatOptions = panchayats.map((panchayat) => ({ value: panchayat.id, label: locationLabel(panchayat, i18n.language) }))
+  const villageOptions = villages.map((village) => ({ value: village.id, label: locationLabel(village, i18n.language) }))
   const itdaField = register('itdaSlug')
 
   return (
@@ -169,10 +311,99 @@ export default function ProfilePage() {
               <Select label={t('youth.fields.itda')} options={itdaOptions} placeholder={t('styleguide.choose')} error={errors.itdaSlug?.message} {...itdaField} onChange={(event) => {
                 itdaField.onChange(event)
                 setValue('mandalId', '')
+                setValue('gramPanchayatId', '')
+                setValue('panchayatId', '')
+                setValue('villageId', '')
+                setValue('village', '')
               }} />
-              {itdaDetailQuery.isError && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{itdaDetailQuery.error?.userMessage || t('errors.network')}</p>}
-              <Select label={t('youth.fields.mandal')} options={mandalOptions} placeholder={t(itdaDetailQuery.isLoading ? 'youth.loadingMandals' : 'youth.chooseMandal')} disabled={!selectedItdaSlug || itdaDetailQuery.isLoading || itdaDetailQuery.isError} error={errors.mandalId?.message} {...register('mandalId')} />
-              <Input label={t('youth.fields.village')} error={errors.village?.message} {...register('village')} />
+              {(itdaDetailQuery.isError || mandalsQuery.isError) && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{(itdaDetailQuery.error || mandalsQuery.error)?.userMessage || t('errors.network')}</p>}
+              <SearchableLocationSelect
+                label={t('youth.fields.mandal')}
+                searchLabel={t('auth.searchMandal')}
+                searchPlaceholder={t('auth.searchLocationPlaceholder')}
+                value={selectedMandalId}
+                options={mandalOptions}
+                placeholder={t(mandalsQuery.isLoading ? 'styleguide.loading' : 'youth.chooseMandal')}
+                onChange={(event) => {
+                  setValue('mandalId', event.target.value, { shouldValidate: true })
+                  setValue('gramPanchayatId', '')
+                  setValue('panchayatId', '')
+                  setValue('villageId', '')
+                  setValue('village', '')
+                }}
+                disabled={!selectedItdaSlug || mandalsQuery.isLoading || mandalsQuery.isError}
+              />
+              {requiresGramPanchayatHierarchy && (
+                <>
+                  <SearchableLocationSelect
+                    label={t('youth.fields.gramPanchayat')}
+                    searchLabel={t('auth.searchPanchayat')}
+                    searchPlaceholder={t('auth.searchLocationPlaceholder')}
+                    value={selectedPanchayatId}
+                    options={panchayatOptions}
+                    placeholder={t(panchayatsQuery.isLoading ? 'styleguide.loading' : 'auth.choosePanchayat')}
+                    onChange={(event) => {
+                      const chosen = panchayats.find((entry) => entry.id === event.target.value)
+                      setValue('gramPanchayatId', chosen?.type === 'gram_panchayat' ? event.target.value : '')
+                      setValue('panchayatId', chosen?.type === 'gram_panchayat' ? '' : event.target.value)
+                      setValue('villageId', '')
+                      setValue('village', '')
+                    }}
+                    disabled={panchayatsQuery.isLoading || panchayatsQuery.isError || panchayatOptions.length === 0}
+                  />
+                  <SearchableLocationSelect
+                    label={t('youth.fields.village')}
+                    searchLabel={t('auth.searchVillage')}
+                    searchPlaceholder={t('auth.searchLocationPlaceholder')}
+                    value={watch('villageId')}
+                    options={villageOptions}
+                    placeholder={t(villagesQuery.isLoading ? 'styleguide.loading' : 'auth.chooseVillage')}
+                    onChange={(event) => {
+                      setValue('villageId', event.target.value, { shouldValidate: true })
+                      const village = villages.find((entry) => entry.id === event.target.value)
+                      setValue('village', locationLabel(village, i18n.language), { shouldValidate: true })
+                    }}
+                    disabled={!selectedPanchayat || villagesQuery.isLoading || villagesQuery.isError || villageOptions.length === 0}
+                  />
+                  <input type="hidden" {...register('village')} />
+                  {panchayatsQuery.isError && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{panchayatsQuery.error?.userMessage || t('errors.network')}</p>}
+                  {villagesQuery.isError && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{villagesQuery.error?.userMessage || t('errors.network')}</p>}
+                  {selectedMandal && panchayatsQuery.data && panchayatOptions.length === 0 && <p className="text-xs leading-5 text-muted sm:col-span-2">{t('auth.locationDataPending')}</p>}
+                </>
+              )}
+              {hasCensusVillageList && !requiresGramPanchayatHierarchy && (
+                <SearchableLocationSelect
+                  label={t('youth.fields.gramPanchayat')}
+                  searchLabel={t('auth.searchPanchayat')}
+                  searchPlaceholder={t('auth.searchLocationPlaceholder')}
+                  value=""
+                  options={[]}
+                  placeholder={t('auth.panchayatUnavailable2011')}
+                  disabled
+                />
+              )}
+              {hasCensusVillageList && !requiresGramPanchayatHierarchy && (
+                <>
+                  <SearchableLocationSelect
+                    label={t('youth.fields.village')}
+                    searchLabel={t('auth.searchVillage')}
+                    searchPlaceholder={t('auth.searchLocationPlaceholder')}
+                    value={watch('villageId')}
+                    options={villageOptions}
+                    placeholder={t('auth.chooseVillage')}
+                    onChange={(event) => {
+                      const village = legacyVillageOptions.find((entry) => entry.id === event.target.value)
+                      setValue('villageId', event.target.value, { shouldValidate: true })
+                      setValue('village', locationLabel(village, i18n.language), { shouldValidate: true })
+                    }}
+                    disabled={!selectedMandal || villageOptions.length === 0}
+                  />
+                  <input type="hidden" {...register('village')} />
+                  <p className="text-xs leading-5 text-muted sm:col-span-2">{t(itdaDetailQuery.data.villageData.year === 2025 ? 'auth.villageData2025' : 'auth.villageData2011')}</p>
+                  <p className="text-xs leading-5 text-muted sm:col-span-2">{t(itdaDetailQuery.data.villageData.year === 2025 ? 'auth.villageData2025NoPanchayatMapping' : 'auth.villageData2011NoPanchayatMapping')}</p>
+                </>
+              )}
+              {!requiresGramPanchayatHierarchy && !hasCensusVillageList && <Input label={t('youth.fields.village')} error={errors.village?.message} {...register('village')} />}
               <Select label={t('youth.fields.qualification')} options={qualificationOptions} placeholder={t('styleguide.choose')} error={errors.qualification?.message} {...register('qualification')} />
               <Input label={t('youth.fields.specialization')} error={errors.specialization?.message} {...register('specialization')} />
               <Input label={t('youth.fields.experience')} error={errors.experience?.message} {...register('experience')} />
@@ -223,20 +454,101 @@ export default function ProfilePage() {
             </div>
           </section>
 
-          {profile.maskedIdentity && (
-            <section className="rounded-2xl border border-forest-100 bg-forest-50/60 p-4 sm:p-5">
-              <h2 className="font-bold text-ink">{t('youth.privateDocuments')}</h2>
-              <p className="mt-2 text-sm leading-6 text-muted">{t('youth.privateDocumentsNote')}</p>
-              <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-                <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">{t('youth.fields.aadhaar')}</dt><dd className="mt-1 font-mono text-ink">{profile.maskedIdentity.aadhaar}</dd></div>
-                <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">{t('youth.fields.certificate')}</dt><dd className="mt-1 text-ink">{profile.maskedIdentity.certificate}</dd></div>
-              </dl>
-            </section>
-          )}
+          <section className="rounded-2xl border border-forest-100 bg-forest-50/60 p-4 sm:p-5">
+            <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label={t('youth.privateDocuments')}>
+              <button
+                type="button"
+                role="tab"
+                id="document-upload-tab"
+                aria-selected={activeDocumentTab === 'upload'}
+                aria-controls="document-upload-panel"
+                onClick={() => setActiveDocumentTab('upload')}
+                className={`min-h-11 rounded-xl px-4 text-sm font-semibold ${activeDocumentTab === 'upload' ? 'bg-forest-700 text-white' : 'bg-white text-forest-800 hover:bg-forest-50'}`}
+              >
+                {t('youth.documentTabUpload')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="document-list-tab"
+                aria-selected={activeDocumentTab === 'list'}
+                aria-controls="document-list-panel"
+                onClick={() => setActiveDocumentTab('list')}
+                className={`min-h-11 rounded-xl px-4 text-sm font-semibold ${activeDocumentTab === 'list' ? 'bg-forest-700 text-white' : 'bg-white text-forest-800 hover:bg-forest-50'}`}
+              >
+                {t('youth.documentTabMy')}
+              </button>
+            </div>
+            {activeDocumentTab === 'upload' ? (
+              <div id="document-upload-panel" role="tabpanel" aria-labelledby="document-upload-tab">
+                <h2 className="font-bold text-ink">{t('youth.documentTabUpload')}</h2>
+                <p className="mt-2 text-sm leading-6 text-muted">{t('youth.documentUploadHint')}</p>
+                <p className="mt-2 text-sm leading-6 text-muted">{t('youth.documentPrivacyHint')}</p>
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <Select
+                    label={t('youth.documentType')}
+                    options={documentTypeValues.map((value) => ({ value, label: t(`youth.documentTypes.${value}`) }))}
+                    value={documentType}
+                    onChange={(event) => setDocumentType(event.target.value)}
+                  />
+                  <div className="space-y-1.5">
+                    <label htmlFor="youth-document-file" className="block text-sm font-semibold text-ink">{t('youth.chooseDocument')}</label>
+                    <input
+                      id="youth-document-file"
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                      onChange={uploadSelectedDocument}
+                      disabled={uploadMutation.isPending || (documentsQuery.data?.items?.length || 0) >= 20}
+                      className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-ink file:mr-3 file:min-h-8 file:rounded-lg file:border-0 file:bg-forest-50 file:px-3 file:font-semibold file:text-forest-800 disabled:bg-slate-100"
+                    />
+                  </div>
+                </div>
+                {uploadMutation.isPending && <p role="status" className="mt-3 text-sm text-forest-800">{t('youth.documentUploading')}</p>}
+                {uploadMutation.isSuccess && <p role="status" className="mt-3 text-sm text-forest-800">{t('youth.documentUploadSuccess')}</p>}
+                {documentError && <p role="alert" className="mt-3 text-sm text-red-700">{documentError}</p>}
+                {uploadMutation.isError && <p role="alert" className="mt-3 text-sm text-red-700">{uploadMutation.error?.userMessage || t('errors.network')}</p>}
+              </div>
+            ) : (
+              <div id="document-list-panel" role="tabpanel" aria-labelledby="document-list-tab">
+                <h2 className="font-bold text-ink">{t('youth.documentTabMy')}</h2>
+                {profile.maskedIdentity && (
+                  <>
+                    <p className="mt-2 text-sm leading-6 text-muted">{t('youth.privateDocumentsNote')}</p>
+                    <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+                      <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">{t('youth.fields.aadhaar')}</dt><dd className="mt-1 font-mono text-ink">{profile.maskedIdentity.aadhaar}</dd></div>
+                      <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">{t('youth.fields.certificate')}</dt><dd className="mt-1 text-ink">{profile.maskedIdentity.certificate}</dd></div>
+                    </dl>
+                  </>
+                )}
+                {documentsQuery.isLoading ? (
+                  <p role="status" className="mt-3 text-sm text-muted">{t('youth.documentsLoading')}</p>
+                ) : documentsQuery.isError ? (
+                  <p role="alert" className="mt-3 text-sm text-red-700">{documentsQuery.error?.userMessage || t('errors.network')}</p>
+                ) : documentsQuery.data.items.length === 0 ? (
+                  <p className="mt-3 text-sm text-muted">{t('youth.documentsEmpty')}</p>
+                ) : (
+                  <ul className="mt-4 divide-y divide-forest-100 rounded-xl border border-forest-100 bg-white">
+                    {documentsQuery.data.items.map((documentItem) => (
+                      <li key={documentItem.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-ink">{documentItem.originalName}</p>
+                          <p className="mt-1 text-sm text-muted">
+                            {t(`youth.documentTypes.${documentItem.documentType}`)} · {new Date(documentItem.uploadedAt).toLocaleDateString(i18n.language)}
+                          </p>
+                        </div>
+                        <Button type="button" variant="outline" onClick={() => downloadDocument(documentItem)}>{t('youth.downloadDocument')}</Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {documentError && <p role="alert" className="mt-3 text-sm text-red-700">{documentError}</p>}
+              </div>
+            )}
+          </section>
 
           {updateMutation.isError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{updateMutation.error?.userMessage || t('errors.network')}</p>}
           {updateMutation.isSuccess && <Toast title={t('youth.profileSavedTitle')}>{t('youth.profileSavedBody')}</Toast>}
-          <div className="flex flex-col gap-3 sm:flex-row">
+          <div id="delete-account" className="flex flex-col gap-3 sm:flex-row">
             <Button type="submit" loading={updateMutation.isPending}>{t('youth.saveProfile')}</Button>
             <Button type="button" variant="outline" onClick={() => setConfirmDelete(true)}>{t('youth.requestDeletion')}</Button>
             <Button type="button" variant="ghost" onClick={() => {

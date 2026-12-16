@@ -195,9 +195,13 @@ export default function HomePage() {
               <Link to="/register" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-forest-600 px-5 text-sm font-bold text-white shadow-soft transition hover:bg-forest-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2">
                 {t('home.createProfile')}<ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-              <Link to="/login" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-forest-200 bg-white px-5 text-sm font-bold text-forest-800 transition hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2">
-                {t('home.login')}
+              <Link to="/student/login" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-forest-200 bg-white px-5 text-sm font-bold text-forest-800 transition hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2">
+                {t('auth.studentLoginTitle')}
               </Link>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-semibold">
+              <Link to="/admin/login" className="min-h-11 inline-flex items-center rounded-lg px-2 text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">Admin sign in</Link>
+              <Link to="/super-admin/login" className="min-h-11 inline-flex items-center rounded-lg px-2 text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">Super Admin sign in</Link>
             </div>
             <Link to="/opportunities" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-bold text-forest-700 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
               {t('home.explore')}<ArrowDownRight className="h-4 w-4" aria-hidden="true" />

@@ -51,6 +51,8 @@ export function NotificationsProvider({ children }) {
     },
     enabled: Boolean(user),
     staleTime: 30_000,
+    refetchInterval: USE_MOCK_API ? 5_000 : false,
+    refetchIntervalInBackground: false,
   })
 
   useEffect(() => {
@@ -108,7 +110,6 @@ export function NotificationsProvider({ children }) {
       })
       socket.on('connect', () => {
         setConnectionState('connected')
-        socket.emit('join', { userId: user.id })
       })
       socket.on('disconnect', () => setConnectionState('disconnected'))
       socket.on('connect_error', () => setConnectionState('disconnected'))

@@ -1,26 +1,181 @@
+import { paderuVillageData } from '../../../shared/paderu-villages-2011.mjs'
+import { paderuVillageAdditions2025 } from '../../../shared/paderu-villages-2025-additions.mjs'
+import { itdaVillageDirectories2025 } from '../../../shared/itda-villages-2025.mjs'
+
 const inDays = (days) => new Date(Date.now() + days * 86_400_000).toISOString()
 
+const villageData2025 = {
+  year: itdaVillageDirectories2025.itdas.parvathipuram.year,
+  snapshotDate: itdaVillageDirectories2025.snapshotDate,
+  sourceUrl: itdaVillageDirectories2025.sourceUrl,
+  archiveUrl: itdaVillageDirectories2025.archiveUrl,
+}
+const directoryMandals = (id) => itdaVillageDirectories2025.itdas[id].mandals.map((mandal) => ({
+  ...mandal,
+  name: { en: mandal.name },
+  villages: mandal.villages.map((village) => ({
+    ...village,
+    name: { en: village.name, ...(village.localName ? { te: village.localName } : {}) },
+  })),
+}))
+const nelloreMandals = directoryMandals('nellore')
+
+const rampachodavaramMandalTeluguNames = {
+  Rampachodavaram: 'రంపచోడవరం',
+  Devipatnam: 'దేవీపట్నం',
+  'Y. Ramavaram': 'వై. రామవరం',
+  Gurtedu: 'గుర్తేడు',
+  Addateegala: 'అడ్డతీగల',
+  Gangavaram: 'గంగవరం',
+  Maredumilli: 'మారేడుమిల్లి',
+  Rajavommangi: 'రాజవొమ్మంగి',
+}
+const rampachodavaramMandals = directoryMandals('rampachodavaram').map((mandal) => ({
+  ...mandal,
+  name: { en: mandal.name.en, te: rampachodavaramMandalTeluguNames[mandal.name.en] || mandal.name.en },
+}))
+
+const parvathipuramMandalTeluguNames = {
+  Gummalakshmipuram: 'గుమ్మలక్ష్మీపురం',
+  Kurupam: 'కురుపాం',
+  Jiyyammavalasa: 'జియ్యమ్మవలస',
+  Komarada: 'కొమరాడ',
+  Parvathipuram: 'పార్వతీపురం',
+  Makkuva: 'మక్కువ',
+  Saluru: 'సాలూరు',
+  Pachipenta: 'పాచిపెంట',
+}
+const parvathipuramMandals = directoryMandals('parvathipuram').map((mandal) => ({
+  ...mandal,
+  name: { en: mandal.name.en, te: parvathipuramMandalTeluguNames[mandal.name.en] || mandal.name.en },
+}))
+const seethampetaMandals = directoryMandals('seethampeta')
+const krPuramMandals = directoryMandals('kr-puram')
+const srisailamMandals = directoryMandals('srisailam')
+
+const chinturMandals = directoryMandals('chintur')
+
+const paderuMandals = paderuVillageData.mandals.map(({ id, name, villages }) => ({
+  id,
+  name: { en: name },
+  villages: id === '04847'
+    ? [
+        ...villages,
+        ...paderuVillageAdditions2025.map((name) => ({
+          id: `paderu-2025-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+          name,
+          dataYear: 2025,
+          userProvided: true,
+        })),
+      ]
+    : villages,
+}))
+
 export const mockItdas = [
-  { id: 'paderu', name: { en: 'Paderu', te: 'పాడేరు' } },
-  { id: 'parvathipuram', name: { en: 'Parvathipuram', te: 'పార్వతీపురం' } },
-  { id: 'seethampeta', name: { en: 'Seethampeta', te: 'సీతంపేట' } },
-  { id: 'rampachodavaram', name: { en: 'Rampachodavaram', te: 'రంపచోడవరం' } },
-  { id: 'chintur', name: { en: 'Chintur', te: 'చింతూరు' } },
+  {
+    id: 'paderu',
+    name: { en: 'Paderu', te: 'పాడేరు' },
+    district: 'Alluri Sitharama Raju',
+    hq: 'Paderu',
+    hqTown: 'Paderu',
+    dataYear: paderuVillageData.year,
+    supportsGramPanchayats: false,
+    villageData: {
+      year: paderuVillageData.year,
+      sourceUrl: paderuVillageData.sourceUrl,
+      censusDistrictCode: paderuVillageData.censusDistrictCode,
+      district: paderuVillageData.district,
+    },
+  },
+  {
+    id: 'parvathipuram',
+    name: { en: 'Parvathipuram', te: 'పార్వతీపురం' },
+    district: 'Parvathipuram Manyam',
+    hq: 'Parvathipuram',
+    hqTown: 'Parvathipuram',
+    supportsGramPanchayats: false,
+    dataYear: villageData2025.year,
+    villageData: villageData2025,
+  },
+  {
+    id: 'seethampeta',
+    name: { en: 'Seethampeta', te: 'సీతంపేట' },
+    district: 'Parvathipuram Manyam',
+    hq: 'Seethampeta',
+    supportsGramPanchayats: false,
+    dataYear: villageData2025.year,
+    villageData: villageData2025,
+  },
+  {
+    id: 'rampachodavaram',
+    name: { en: 'Rampachodavaram', te: 'రంపచోడవరం' },
+    district: 'Polavaram',
+    dataYear: villageData2025.year,
+    villageData: villageData2025,
+  },
+  {
+    id: 'chintur',
+    name: { en: 'Chintur', te: 'చింతూరు' },
+    dataYear: villageData2025.year,
+    villageData: villageData2025,
+  },
   { id: 'kr-puram', name: { en: 'K.R. Puram', te: 'కె.ఆర్. పురం' } },
   { id: 'srisailam', name: { en: 'Srisailam', te: 'శ్రీశైలం' } },
-  { id: 'nellore', name: { en: 'Nellore', te: 'నెల్లూరు' } },
+  {
+    id: 'nellore',
+    code: 'nellore',
+    name: { en: 'Nellore', te: 'నెల్లూరు' },
+    hq: 'Nellore',
+    district: 'Sri Potti Sriramulu Nellore',
+    districtCode: null,
+    isActive: true,
+    villageData: {
+      ...villageData2025,
+    },
+  },
 ].map((itda, index) => ({
   ...itda,
+  ...(itda.id !== 'paderu' ? { dataYear: villageData2025.year } : {}),
+  ...(itda.id === 'kr-puram' ? {
+    district: 'Eluru',
+    hq: 'K.R. Puram',
+    dataYear: villageData2025.year,
+    supportsGramPanchayats: false,
+    villageData: villageData2025,
+  } : {}),
+  ...(itda.id === 'srisailam' ? {
+    district: 'Nandyal',
+    hq: 'Srisailam',
+    supportsGramPanchayats: false,
+    dataYear: villageData2025.year,
+    villageData: villageData2025,
+  } : {}),
   slug: itda.id,
   isDemo: true,
   about: {
     en: `Sample directory information for ${itda.name.en}. Confirm current services and contacts with the responsible office.`,
     te: `${itda.name.te} కోసం నమూనా జాబితా సమాచారం. ప్రస్తుత సేవలు, సంప్రదింపు వివరాలను సంబంధిత కార్యాలయంలో నిర్ధారించండి.`,
   },
-  mandals: [{
-    id: `${itda.id}-sample-mandal`,
-    name: { en: `Sample mandal ${index + 1}`, te: `నమూనా మండలం ${index + 1}` },
-  }],
+  mandals: itda.id === 'nellore'
+    ? nelloreMandals
+    : itda.id === 'rampachodavaram'
+      ? rampachodavaramMandals
+      : itda.id === 'chintur'
+        ? chinturMandals
+        : itda.id === 'paderu'
+          ? paderuMandals
+          : itda.id === 'parvathipuram'
+            ? parvathipuramMandals
+            : itda.id === 'seethampeta'
+              ? seethampetaMandals
+              : itda.id === 'kr-puram'
+                ? krPuramMandals
+                : itda.id === 'srisailam'
+                  ? srisailamMandals
+        : [{
+          id: `${itda.id}-sample-mandal`,
+          name: { en: `Sample mandal ${index + 1}`, te: `నమూనా మండలం ${index + 1}` },
+        }],
   contactOfficer: {
     name: { en: 'Sample ITDA contact', te: 'నమూనా ఐటిడిఏ సంప్రదింపు' },
     role: { en: 'Community contact (sample)', te: 'సమాజ సంప్రదింపు (నమూనా)' },

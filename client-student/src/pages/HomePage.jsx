@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Award,
   BadgeCheck,
-  BookOpenCheck,
   BriefcaseBusiness,
   CalendarDays,
   Code2,
@@ -293,7 +292,7 @@ export default function HomePage() {
   return (
     <div className="overflow-hidden">
       <section className="relative isolate">
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_75%_35%,rgba(185,223,198,0.42),transparent_48%),linear-gradient(180deg,#f8faf8_0%,#f2f8f3_100%)]" />
+        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_78%_35%,rgba(201,163,245,0.22),transparent_48%),linear-gradient(180deg,#ffffff_0%,#f5f7fc_100%)]" />
         <div className="container-page grid min-h-[620px] items-center gap-12 py-14 sm:py-20 lg:min-h-[680px] lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:py-24">
           <div className="max-w-2xl">
             <p className="inline-flex min-h-9 items-center gap-2 rounded-full border border-forest-100 bg-white/80 px-3 text-xs font-bold uppercase tracking-[0.12em] text-forest-800 shadow-sm sm:text-sm sm:tracking-[0.08em]">
@@ -338,7 +337,7 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="relative mx-auto w-full max-w-[500px]">
+          <div className="relative mx-auto w-full max-w-[560px]">
             <div
               className="low-bandwidth-decoration absolute -left-7 top-8 h-28 w-28 rounded-full bg-saffron-200/60 blur-2xl sm:-left-10 sm:h-36 sm:w-36"
               aria-hidden="true"
@@ -347,53 +346,29 @@ export default function HomePage() {
               className="low-bandwidth-decoration absolute -right-7 bottom-8 h-36 w-36 rounded-full bg-forest-200/70 blur-2xl sm:-right-8"
               aria-hidden="true"
             />
-            <div className="relative overflow-hidden rounded-[2rem] border border-white bg-white p-5 shadow-[0_32px_80px_rgba(16,70,47,0.14)] sm:p-7">
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-forest-600">
-                    {t('home.previewTitle')}
-                  </p>
-                  <p className="mt-1 text-sm text-muted">{t('app.shortTagline')}</p>
-                </div>
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-saffron-100 text-saffron-700">
-                  <Compass className="h-6 w-6" aria-hidden="true" />
+            <figure className="relative aspect-[4/3] overflow-hidden rounded-[2rem] border border-white bg-navy-900 shadow-[0_32px_80px_rgba(16,43,92,0.18)]">
+              <img
+                src="/images/home-reference-screenshot.png"
+                alt="Four young men carrying books with green hills behind them."
+                className="absolute left-[-88.235%] top-[-16.667%] h-[141.176%] w-[188.235%] max-w-none"
+                loading="eager"
+              />
+            </figure>
+            <div className="relative mt-4 flex items-center justify-between gap-3 rounded-2xl border border-cream-200 bg-white/95 px-4 py-3 shadow-card">
+              <div className="flex -space-x-2" aria-hidden="true">
+                <span className="grid h-9 w-9 place-items-center rounded-full border-2 border-white bg-forest-100 text-forest-800">
+                  <GraduationCap className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="grid h-9 w-9 place-items-center rounded-full border-2 border-white bg-saffron-100 text-saffron-700">
+                  <UsersRound className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="grid h-9 w-9 place-items-center rounded-full border-2 border-white bg-forest-200 text-xs font-bold text-forest-800">
+                  <Leaf className="h-4 w-4" aria-hidden="true" />
                 </span>
               </div>
-              <div className="relative mt-6 overflow-hidden rounded-3xl bg-forest-700 px-5 pb-6 pt-7 text-white sm:px-7 sm:pb-8">
-                <div
-                  className="low-bandwidth-decoration absolute -right-5 -top-8 h-36 w-36 rounded-full border-[22px] border-white/10"
-                  aria-hidden="true"
-                />
-                <div
-                  className="low-bandwidth-decoration absolute -bottom-12 right-20 h-28 w-28 rounded-full bg-saffron-400/20 blur-xl"
-                  aria-hidden="true"
-                />
-                <div className="relative">
-                  <BookOpenCheck className="h-8 w-8 text-saffron-300" aria-hidden="true" />
-                  <h2 className="mt-5 max-w-xs text-2xl font-bold leading-tight sm:text-3xl">
-                    {t('home.heroCardTitle')}
-                  </h2>
-                  <p className="mt-3 max-w-sm text-sm leading-6 text-white/80">
-                    {t('home.heroCardBody')}
-                  </p>
-                </div>
-              </div>
-              <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl bg-canvas px-4 py-3">
-                <div className="flex -space-x-2" aria-hidden="true">
-                  <span className="grid h-9 w-9 place-items-center rounded-full border-2 border-white bg-forest-100 text-forest-800">
-                    <GraduationCap className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span className="grid h-9 w-9 place-items-center rounded-full border-2 border-white bg-saffron-100 text-saffron-700">
-                    <UsersRound className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span className="grid h-9 w-9 place-items-center rounded-full border-2 border-white bg-forest-200 text-xs font-bold text-forest-800">
-                    <Leaf className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                </div>
-                <span className="text-right text-xs font-semibold leading-5 text-muted">
-                  {t('home.statValue')}
-                </span>
-              </div>
+              <span className="text-right text-xs font-semibold leading-5 text-muted">
+                {t('home.statValue')}
+              </span>
             </div>
           </div>
         </div>
@@ -453,12 +428,13 @@ export default function HomePage() {
           <div className="grid gap-4 md:grid-cols-3">
             {steps.map(({ title, body, icon: Icon }, index) => (
               <Card key={title} className="relative overflow-hidden border-forest-100 p-5 sm:p-6">
+                {/* Decorative step number: drawn as generated content so it is not text that
+                    must meet contrast, and screen readers skip it (the list order says it). */}
                 <span
-                  className="absolute right-4 top-1 text-6xl font-black text-forest-50"
+                  className="absolute right-4 top-1 text-6xl font-black text-forest-50 before:content-[attr(data-step)]"
+                  data-step={`0${index + 1}`}
                   aria-hidden="true"
-                >
-                  0{index + 1}
-                </span>
+                />
                 <span className="grid h-12 w-12 place-items-center rounded-2xl bg-forest-100 text-forest-700">
                   <Icon className="h-6 w-6" aria-hidden="true" />
                 </span>

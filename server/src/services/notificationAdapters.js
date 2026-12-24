@@ -1,5 +1,6 @@
 import { config } from '../config/env.js'
 import { sendEmail } from './email.js'
+import { createExotelVoiceNotificationAdapter } from './exotelVoice.js'
 
 export function createEmailNotificationAdapter(send = sendEmail) {
   return {
@@ -49,6 +50,55 @@ export function createMsg91NotificationAdapter({
   }
 }
 
+export function createWhatsAppNotificationAdapter({
+  accessToken = config.whatsappAccessToken,
+  phoneNumberId = config.whatsappPhoneNumberId,
+  templateName = config.whatsappTemplateName,
+  templateLanguage = config.whatsappTemplateLanguage,
+  graphApiVersion = config.whatsappGraphApiVersion,
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  return {
+    channel: 'whatsapp',
+    async sendNotification(user, { title, message }) {
+      const response = await fetchImpl(
+        `https://graph.facebook.com/${graphApiVersion}/${phoneNumberId}/messages`,
+        {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${accessToken}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            messaging_product: 'whatsapp',
+            recipient_type: 'individual',
+            to: user.mobile.replace(/^\+/, ''),
+            type: 'template',
+            template: {
+              name: templateName,
+              language: { code: templateLanguage },
+              components: [
+                {
+                  type: 'body',
+                  parameters: [
+                    { type: 'text', text: title.slice(0, 100) },
+                    { type: 'text', text: message.slice(0, 1000) },
+                  ],
+                },
+              ],
+            },
+          }),
+          signal: AbortSignal.timeout(10000),
+        },
+      )
+      const payload = await response.json()
+      if (!response.ok || !Array.isArray(payload?.messages) || !payload.messages.length) {
+        throw new Error('WhatsApp notification delivery failed.')
+      }
+    },
+  }
+}
+
 export function createNotificationAdapters({
   emailSender = sendEmail,
   fetchImpl = globalThis.fetch,
@@ -59,6 +109,25 @@ export function createNotificationAdapters({
   }
   if (config.smsProvider === 'msg91' && config.msg91AuthKey && config.msg91NotificationTemplateId) {
     adapters.sms = createMsg91NotificationAdapter({ fetchImpl })
+  }
+  if (
+    config.whatsappAccessToken &&
+    config.whatsappPhoneNumberId &&
+    config.whatsappTemplateName &&
+    config.whatsappGraphApiVersion
+  ) {
+    adapters.whatsapp = createWhatsAppNotificationAdapter({ fetchImpl })
+  }
+  if (
+    config.exotelApiKey &&
+    config.exotelApiToken &&
+    config.exotelAccountSid &&
+    config.exotelCallerId &&
+    config.exotelAppUrl &&
+    config.exotelWebhookBaseUrl &&
+    config.exotelWebhookToken
+  ) {
+    adapters.voice = createExotelVoiceNotificationAdapter({ fetchImpl })
   }
   return adapters
 }

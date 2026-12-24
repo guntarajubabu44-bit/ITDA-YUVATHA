@@ -1,0 +1,490 @@
+{
+  "common": {
+    "appName": "YUVATHA AP",
+    "tagline": "Every tribal youth. Every opportunity.",
+    "skip": "Skip to main content",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "back": "Back",
+    "next": "Next",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "register": "Create account",
+    "language": "Language",
+    "languages": {
+      "en": "English",
+      "te": "తెలుగు",
+      "hi": "हिन्दी"
+    },
+    "install": "Install app",
+    "installed": "App installed",
+    "offline": "You are offline. Drafts are saved on this device and will be ready when you reconnect.",
+    "errorGeneric": "Something went wrong. Check your connection and try again.",
+    "classicLink": "Use the old design",
+    "daysLeft_one": "{{count}} day left",
+    "daysLeft_other": "{{count}} days left",
+    "closesToday": "Closes today",
+    "closesOn": "Closes {{date}}",
+    "notFoundTitle": "We could not find that page",
+    "notFoundBody": "The link may be old. Go back to the home page.",
+    "goHome": "Go to home"
+  },
+  "nav": {
+    "main": "Main",
+    "home": "Home",
+    "schemes": "Schemes",
+    "applications": "Applications",
+    "alerts": "Alerts",
+    "profile": "Profile",
+    "help": "Help"
+  },
+  "categories": {
+    "SC": "SC",
+    "ST": "ST",
+    "BC": "BC",
+    "OC": "OC"
+  },
+  "landing": {
+    "hero": {
+      "eyebrow": "For youth in Andhra Pradesh ITDA areas",
+      "title": "Find the government schemes you can apply for",
+      "body": "Answer five quick questions. We show which schemes fit you and exactly what you still need.",
+      "find": "Check my schemes",
+      "register": "Create free account",
+      "trust": "Free to use · Official ITDA portal · Works on slow networks"
+    },
+    "finder": {
+      "title": "Scheme Finder",
+      "intro": "No sign-in needed. Your answers stay on this phone.",
+      "progress": "Question {{current}} of {{total}}",
+      "choose": "Choose one",
+      "notSure": "Not sure",
+      "seeResults": "See my schemes",
+      "restart": "Start again",
+      "loadError": "We could not load the schemes. Check your connection and try again.",
+      "questions": {
+        "age": {
+          "label": "How old are you?",
+          "hint": "Your age in completed years."
+        },
+        "category": {
+          "label": "What is your social category?",
+          "hint": "As written on your caste certificate."
+        },
+        "education": {
+          "label": "What is your highest education?",
+          "hint": "Choose the highest you have completed."
+        },
+        "district": {
+          "label": "Which district do you live in?",
+          "hint": "Choose “Not sure” if you do not know."
+        },
+        "itda": {
+          "label": "Which ITDA area do you belong to?",
+          "hint": "Your Integrated Tribal Development Agency. Choose “Not sure” if you do not know."
+        }
+      },
+      "errors": {
+        "age": "Enter an age between 10 and 99."
+      },
+      "results": {
+        "title": "Your matches",
+        "summary_one": "{{count}} scheme fits you fully.",
+        "summary_other": "{{count}} schemes fit you fully.",
+        "summary_zero": "No scheme fits you fully yet. See what is missing for each one.",
+        "match": "{{percent}}% match",
+        "eligible": "You can apply",
+        "missingTitle": "What is missing",
+        "apply": "Create an account to apply",
+        "empty": "There are no open schemes right now. Check again soon."
+      }
+    },
+    "deadlines": {
+      "title": "Closing soon",
+      "empty": "No scheme closes in the next 30 days.",
+      "seeAll": "See all schemes"
+    },
+    "how": {
+      "title": "How it works",
+      "steps": {
+        "account": {
+          "title": "Create your account",
+          "body": "Use your mobile number. We send you a one-time code."
+        },
+        "profile": {
+          "title": "Complete your profile",
+          "body": "Five short steps, saved as you go."
+        },
+        "apply": {
+          "title": "Apply with your documents",
+          "body": "Upload a clear photo or PDF of each document."
+        },
+        "track": {
+          "title": "Track every step",
+          "body": "See when ITDA and the State act on your application."
+        }
+      }
+    },
+    "faq": {
+      "title": "Questions people ask",
+      "items": {
+        "cost": {
+          "q": "Does it cost anything to apply?",
+          "a": "No. Using YUVATHA AP and applying for schemes is free. Never pay anyone to apply for you."
+        },
+        "documents": {
+          "q": "Which documents do I need?",
+          "a": "Each scheme lists its documents. Most need your Aadhaar card and caste certificate. You can upload a clear phone photo (JPG) or a PDF, up to 2 MB each."
+        },
+        "time": {
+          "q": "How long does a decision take?",
+          "a": "Your ITDA checks your application first, then the State decides. You can follow every step on the tracker and we send you an alert when anything changes."
+        },
+        "moreInfo": {
+          "q": "What if ITDA asks for more information?",
+          "a": "Your tracker shows exactly which document is needed and why. Tap “Upload” to send a new copy; your application goes straight back to ITDA."
+        },
+        "offline": {
+          "q": "What if my network drops?",
+          "a": "Your profile and application drafts, including chosen files, are saved on your phone. Open the app again and continue where you stopped."
+        }
+      }
+    },
+    "helpline": {
+      "title": "Need help?",
+      "call": "Call the YUVATHA helpline",
+      "body": "You can also visit your ITDA office or send us a message. We reply in Telugu or English.",
+      "message": "Send a message"
+    }
+  },
+  "missing": {
+    "age": "Age must be {{min}} to {{max}}",
+    "ageMin": "Age must be at least {{min}}",
+    "ageMax": "Age must be {{max}} or under",
+    "category": "Only for category: {{allowed}}",
+    "education": "Needs education: {{allowed}}",
+    "district": "Only for district: {{allowed}}",
+    "itda": "Only for ITDA: {{allowed}}",
+    "unknown": {
+      "age": "Tell us your age",
+      "category": "Tell us your category",
+      "education": "Tell us your education",
+      "district": "Tell us your district",
+      "itda": "Tell us your ITDA area"
+    },
+    "profile": "Add your {{field}} to your profile"
+  },
+  "home": {
+    "greeting": "Hello, {{name}}",
+    "greetingFallback": "Hello",
+    "nextStep": {
+      "title": "Your next step",
+      "profile": {
+        "title": "Finish your profile",
+        "body": "Your profile is {{percent}}% complete. Schemes need a complete profile before you can apply.",
+        "cta": "Continue profile"
+      },
+      "moreInfo": {
+        "title": "ITDA needs a document from you",
+        "body": "Your application for {{scheme}} is waiting. Upload the document to keep it moving.",
+        "cta": "Upload now"
+      },
+      "draft": {
+        "title": "Finish your application",
+        "body": "You have a saved draft for {{scheme}}.",
+        "cta": "Resume application"
+      },
+      "apply": {
+        "title": "Apply for {{scheme}}",
+        "body": "You meet every rule for this scheme.",
+        "cta": "Start application"
+      },
+      "track": {
+        "title": "Your application is moving",
+        "body": "{{scheme}}: {{status}}",
+        "cta": "See progress"
+      },
+      "explore": {
+        "title": "Explore schemes",
+        "body": "No scheme matches your profile right now. New schemes open often.",
+        "cta": "Browse schemes"
+      }
+    },
+    "trail": {
+      "title": "Your progress",
+      "steps": {
+        "account": "Account",
+        "profile": "Profile",
+        "apply": "Apply",
+        "itda": "ITDA check",
+        "state": "State decision"
+      },
+      "state": {
+        "done": "Done",
+        "current": "Now",
+        "blocked": "Needs action",
+        "upcoming": "Later"
+      }
+    },
+    "matches": {
+      "title": "Schemes that match you",
+      "empty": "No open scheme matches your profile yet.",
+      "seeAll": "See all schemes"
+    },
+    "alerts": {
+      "title": "Latest alerts",
+      "empty": "No alerts yet.",
+      "seeAll": "See all alerts"
+    }
+  },
+  "profile": {
+    "title": "Your profile",
+    "intro": "Five short steps. Your answers are saved on this device as you type.",
+    "stepsLabel": "Profile steps",
+    "stepOf": "Step {{current}} of {{total}}",
+    "steps": {
+      "personal": "About you",
+      "background": "Education",
+      "location": "Where you live",
+      "photo": "Photo",
+      "review": "Check and save"
+    },
+    "fields": {
+      "fullName": "Full name",
+      "email": "Email",
+      "emailHint": "Optional.",
+      "dateOfBirth": "Date of birth",
+      "dateOfBirthHint": "You must be {{min}} to {{max}} years old.",
+      "gender": "Gender",
+      "category": "Social category",
+      "education": "Highest education",
+      "district": "District",
+      "mandal": "Mandal",
+      "village": "Village",
+      "address": "Address",
+      "addressHint": "House number, street and landmark."
+    },
+    "gender": {
+      "female": "Female",
+      "male": "Male",
+      "other": "Other",
+      "prefer_not_to_say": "Prefer not to say"
+    },
+    "education": {
+      "10th class": "10th class",
+      "Intermediate": "Intermediate",
+      "ITI": "ITI",
+      "Diploma": "Diploma",
+      "Degree": "Degree",
+      "Postgraduate": "Postgraduate"
+    },
+    "choose": "Choose one",
+    "chooseDistrictFirst": "Choose a district first",
+    "chooseMandalFirst": "Choose a mandal first",
+    "itdaAssigned": "Your ITDA: {{name}}",
+    "photo": {
+      "label": "Choose a photo (optional)",
+      "hint": "JPG or PNG, up to 2 MB. You can skip this.",
+      "current": "Your current photo is saved.",
+      "preview": "Photo you chose",
+      "remove": "Remove photo"
+    },
+    "review": {
+      "title": "Check your details",
+      "photoNone": "No photo",
+      "photoNew": "New photo chosen"
+    },
+    "save": "Save profile",
+    "saving": "Saving…",
+    "saved": "Profile saved.",
+    "draftSaved": "Draft saved on this device at {{time}}.",
+    "draftRestored": "We restored changes you had not saved yet (from {{time}}).",
+    "discardDraft": "Discard changes",
+    "offlineSave": "You are offline. Your changes are kept on this device; save again when you are back online.",
+    "errorSummary": "There is a problem",
+    "errors": {
+      "required": "Enter your {{field}}.",
+      "choose": "Choose your {{field}}.",
+      "age": "You must be {{min}} to {{max}} years old.",
+      "email": "Enter a valid email address, or leave it empty.",
+      "photoType": "Choose a JPG or PNG photo.",
+      "photoSize": "The photo must be 2 MB or smaller."
+    }
+  },
+  "schemes": {
+    "title": "Schemes for you",
+    "intro": "Matched against your profile with the same rules ITDA uses.",
+    "empty": "There are no open schemes right now.",
+    "apply": "Apply",
+    "applied": "Applied",
+    "benefits": "Benefits",
+    "documents": "Documents needed"
+  },
+  "apply": {
+    "title": "Apply for {{scheme}}",
+    "stepsLabel": "Application steps",
+    "steps": {
+      "personal": "Personal",
+      "education": "Education",
+      "eligibility": "Eligibility",
+      "documents": "Documents",
+      "review": "Review"
+    },
+    "personal": {
+      "intro": "Check the personal information from your saved profile. Update your profile if anything is missing or incorrect.",
+      "name": "Full name",
+      "mobile": "Mobile number",
+      "email": "Email",
+      "dateOfBirth": "Date of birth",
+      "gender": "Gender",
+      "address": "Address",
+      "district": "District",
+      "mandal": "Mandal",
+      "village": "Village",
+      "notProvided": "Not provided",
+      "edit": "Edit profile",
+      "missingError": "Complete your personal information in your profile before continuing."
+    },
+    "education": {
+      "intro": "Confirm the education information saved in your profile.",
+      "qualification": "Qualification",
+      "category": "Community category",
+      "missingError": "Add your qualification and community category to your profile before continuing."
+    },
+    "eligibility": {
+      "missingError": "Your profile must be complete and meet this scheme's eligibility rules before you can continue."
+    },
+    "check": {
+      "eligible": "Good news: your profile matches this scheme.",
+      "notEligible": "Your profile does not match this scheme yet.",
+      "incompleteProfile": "Complete your profile before you apply.",
+      "fixProfile": "Update profile",
+      "department": "Department",
+      "closes": "Closing date",
+      "already": "You have already applied for this scheme.",
+      "viewApplication": "View application"
+    },
+    "documents": {
+      "intro": "Upload a clear photo (JPG) or PDF of each document, up to 2 MB each.",
+      "choose": "Choose file for {{type}}",
+      "hint": "JPG or PDF, up to 2 MB.",
+      "ready": "Added: {{name}}",
+      "notAdded": "Not added yet",
+      "typeError": "{{type}}: choose a JPG photo or a PDF.",
+      "sizeError": "{{type}}: the file must be 2 MB or smaller.",
+      "missingError": "Add every document before you continue."
+    },
+    "review": {
+      "title": "Check before you submit",
+      "profile": "Your details",
+      "documents": "Your documents",
+      "declaration": "I confirm the information and documents I am submitting are true.",
+      "declarationError": "Tick the box to confirm before you submit."
+    },
+    "submit": "Submit application",
+    "uploading": "Uploading your documents…",
+    "progress": "Upload progress: {{percent}}%",
+    "failed": "Your application was not sent.",
+    "offline": "You are offline. Your draft is saved; submit when you are back online.",
+    "draft": {
+      "found": "You have a saved draft from {{time}}.",
+      "resume": "Resume",
+      "startOver": "Start over",
+      "saved": "Draft saved on this device, including your files."
+    },
+    "confirm": {
+      "title": "Application submitted",
+      "body": "Keep this reference number. You need it if you call or visit your ITDA office.",
+      "reference": "Reference number",
+      "copy": "Copy number",
+      "copied": "Copied",
+      "track": "Track application",
+      "home": "Go to home"
+    }
+  },
+  "status": {
+    "submitted": {
+      "label": "Submitted",
+      "explain": "We have your application. Your ITDA will start checking it soon."
+    },
+    "under_itda_review": {
+      "label": "ITDA is checking",
+      "explain": "An ITDA officer is checking your details and documents."
+    },
+    "more_info_needed": {
+      "label": "More information needed",
+      "explain": "ITDA needs a new or clearer document. Upload it below so they can continue."
+    },
+    "itda_verified": {
+      "label": "Verified by ITDA",
+      "explain": "ITDA checked your application and sent it to the State for the final decision."
+    },
+    "itda_rejected": {
+      "label": "Not accepted by ITDA",
+      "explain": "ITDA could not accept this application. Read the reason, or contact your ITDA office."
+    },
+    "state_approved": {
+      "label": "Approved",
+      "explain": "Congratulations! The State approved your application."
+    },
+    "state_rejected": {
+      "label": "Not approved",
+      "explain": "The State did not approve this application. Read the reason below."
+    },
+    "withdrawn": {
+      "label": "Withdrawn",
+      "explain": "You withdrew this application."
+    },
+    "unknown": {
+      "label": "Updated",
+      "explain": "Your application was updated."
+    }
+  },
+  "tracker": {
+    "title": "Application {{number}}",
+    "back": "All applications",
+    "submittedOn": "Submitted {{date}}",
+    "timeline": "Progress of your application",
+    "by": "By {{name}}",
+    "remark": "Note: {{remark}}",
+    "automatic": "Decided automatically by the system because ITDA did not act in time.",
+    "nextTitle": "What happens next",
+    "fix": {
+      "title": "What ITDA needs from you",
+      "reason": "Reason: {{remark}}",
+      "notUploaded": "This document was not uploaded.",
+      "upload": "Upload new {{type}}",
+      "uploading": "Sending {{type}}… {{percent}}%",
+      "sent": "Sent. Your application is back with ITDA.",
+      "failed": "We could not send {{type}}.",
+      "sendAll": "Send all {{count}} documents"
+    },
+    "documents": "Your documents",
+    "docStatus": {
+      "pending": "Being checked",
+      "verified": "Verified",
+      "rejected": "Needs a new copy"
+    }
+  },
+  "applications": {
+    "title": "My applications",
+    "empty": "You have not applied for any scheme yet.",
+    "explore": "Find a scheme",
+    "reference": "Ref. {{number}}"
+  },
+  "alerts": {
+    "title": "Alerts",
+    "empty": "No alerts yet. We will tell you when your applications change.",
+    "markAllRead": "Mark all as read",
+    "markRead": "Mark as read",
+    "unread": "New"
+  },
+  "realtime": {
+    "connected": "Live",
+    "connecting": "Connecting",
+    "reconnecting": "Reconnecting",
+    "offline": "Offline"
+  }
+}

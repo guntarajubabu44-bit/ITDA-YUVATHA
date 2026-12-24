@@ -81,6 +81,28 @@ test('student profile accepts only Aadhaar final-four digits and has no full Aad
   })
 })
 
+test('student profile stores youth details separately from account fields', async () => {
+  const profile = new StudentProfile({
+    userId: objectId(),
+    profileData: {
+      dateOfBirth: new Date('2000-01-01'),
+      gender: 'female',
+      category: 'ST',
+      district: 'District',
+      itdaId: 'paderu',
+      mandalId: '04845',
+      villageId: '584104',
+      qualification: 'degree',
+      address: 'Village address',
+      interests: ['jobs'],
+    },
+  })
+
+  await profile.validate()
+  assert.equal(profile.fullName, undefined)
+  assert.equal(profile.profileData.itdaId, 'paderu')
+})
+
 test('notification supports scoped targets and synchronizes legacy read state', async () => {
   const notification = new Notification({
     targetScope: 'district',

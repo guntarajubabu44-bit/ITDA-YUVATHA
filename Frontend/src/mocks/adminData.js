@@ -2,7 +2,8 @@ import { mockItdas, mockOpportunities } from './data'
 
 const qualifications = ['intermediate', 'diploma', 'degree', 'postgraduate']
 const genders = ['female', 'male', 'preferNotToSay']
-const statuses = ['applied', 'under_review', 'shortlisted', 'selected', 'rejected']
+// The same application statuses the server workflow uses.
+const statuses = ['submitted', 'under_itda_review', 'itda_verified', 'more_info_needed', 'state_approved', 'itda_rejected']
 
 export const demoAdminYouth = Array.from({ length: 40 }, (_, index) => {
   const itda = mockItdas[index % mockItdas.length]

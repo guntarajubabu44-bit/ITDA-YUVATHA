@@ -1,0 +1,31 @@
+name: Yuvatha health monitor
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    env:
+      API_HEALTH_URL: ${{ vars.API_HEALTH_URL }}
+      ALERT_WEBHOOK: ${{ secrets.HEALTH_ALERT_WEBHOOK }}
+    steps:
+      - name: Check API and database health
+        run: |
+          if [ -z "$API_HEALTH_URL" ]; then
+            echo "Configure the API_HEALTH_URL repository variable." >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 15 "$API_HEALTH_URL"
+      - name: Send failure alert
+        if: failure() && env.ALERT_WEBHOOK != ''
+        run: |
+          curl --fail --silent --show-error --max-time 10 \
+            -H 'Content-Type: application/json' \
+            --data '{"text":"Yuvatha API health check failed. Review the GitHub Actions health-monitor run."}' \
+            "$ALERT_WEBHOOK"

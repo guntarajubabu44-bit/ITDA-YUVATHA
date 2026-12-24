@@ -1,4 +1,5 @@
 import api from '../../services/axios'
+import { toOpportunity } from '../opportunities/api'
 
 export async function fetchYouthDashboard() {
   const { data } = await api.get('/youth/dashboard')
@@ -111,7 +112,8 @@ export async function submitApplication(values) {
 
 export async function fetchSavedOpportunities() {
   const { data } = await api.get('/youth/saved')
-  return data
+  // The server returns saved schemes; show them the same way as the schemes list.
+  return { ...data, items: (data.items || []).map(toOpportunity) }
 }
 
 export async function saveOpportunity(id) {

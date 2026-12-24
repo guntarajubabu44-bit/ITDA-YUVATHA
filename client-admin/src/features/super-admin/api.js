@@ -142,6 +142,13 @@ export async function deleteSuperScheme(id) {
   return data
 }
 
+export async function uploadSuperSchemeBanner(id, file) {
+  const body = new FormData()
+  body.append('banner', file)
+  const { data } = await api.post(`/super/schemes/${encodeURIComponent(id)}/banner`, body)
+  return data.scheme
+}
+
 export async function fetchSuperAuditLogs(params = {}) {
   const { data } = await api.get('/super/audit-logs', { params })
   return data

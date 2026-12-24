@@ -1,13 +1,38 @@
 services:
+  # Single-node replica set, so the API can use transactions (MONGO_TRANSACTIONS=true).
+  # The healthcheck initiates the set on first start. From the host, connect with
+  # mongodb://127.0.0.1:27017/yuvatha?directConnection=true
   mongo:
     image: mongo:8
     restart: unless-stopped
+    command: ['--replSet', 'rs0', '--bind_ip_all']
     ports:
       - '127.0.0.1:27017:27017'
     volumes:
       - yuvatha_mongo:/data/db
     healthcheck:
-      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      test:
+        [
+          'CMD',
+          'mongosh',
+          '--quiet',
+          '--eval',
+          "try { rs.status().ok } catch (error) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }).ok }",
+        ]
+      interval: 10s
+      timeout: 10s
+      start_period: 20s
+      retries: 10
+
+  # Shares Socket.IO rooms between API instances (SOCKET_REDIS_ADAPTER=true).
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    ports:
+      - '127.0.0.1:6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -19,7 +44,10 @@ services:
     env_file:
       - deploy/env/.env
     environment:
-      MONGO_URI: mongodb://mongo:27017/yuvatha
+      MONGO_URI: mongodb://mongo:27017/yuvatha?replicaSet=rs0
+      MONGO_TRANSACTIONS: 'true'
+      REDIS_URL: redis://redis:6379
+      SOCKET_REDIS_ADAPTER: 'true'
       TRUST_PROXY_HOPS: '1'
     ports:
       - '127.0.0.1:5000:5000'
@@ -27,6 +55,8 @@ services:
       - yuvatha_private_uploads:/app/server/private-uploads
     depends_on:
       mongo:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
@@ -62,6 +92,8 @@ services:
       dockerfile: client-admin/Dockerfile
       args:
         VITE_API_URL: /api
+        # The admin app's nginx proxies /socket.io/ to the API, so the socket shares its origin.
+        VITE_SOCKET_URL: http://localhost:5173
         VITE_CLIENT_STUDENT_URL: http://localhost:5174
     ports:
       - '127.0.0.1:5173:80'

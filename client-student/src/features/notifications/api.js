@@ -5,6 +5,16 @@ export async function fetchNotifications(params = {}) {
   return data
 }
 
+export async function fetchNotificationPreferences() {
+  const { data } = await api.get('/notification-preferences')
+  return data
+}
+
+export async function updateNotificationPreferences(preferences) {
+  const { data } = await api.patch('/notification-preferences', { preferences })
+  return data
+}
+
 export async function markNotificationRead(id) {
   const { data } = await api.patch(`/notifications/${encodeURIComponent(id)}/read`)
   return data
@@ -22,16 +32,6 @@ export async function markAllNotificationsRead() {
 
 export async function deleteNotification(id) {
   const { data } = await api.delete(`/notifications/${encodeURIComponent(id)}`)
-  return data
-}
-
-export async function fetchNotificationPreferences() {
-  const { data } = await api.get('/youth/notification-preferences')
-  return data
-}
-
-export async function updateNotificationPreferences(preferences) {
-  const { data } = await api.patch('/youth/notification-preferences', preferences)
   return data
 }
 

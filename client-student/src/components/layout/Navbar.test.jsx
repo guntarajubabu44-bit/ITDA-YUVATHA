@@ -21,6 +21,13 @@ vi.mock('../../features/notifications/NotificationsProvider', () => ({
 }))
 
 describe('student portal navbar', () => {
+  it('shows the ITDA youth identity in the brand', () => {
+    renderWithProviders(<Navbar />)
+
+    expect(screen.getByText('ITDA Youth Portal')).toBeVisible()
+    expect(screen.getByRole('link', { name: 'YUVATHA AP' })).toBeVisible()
+  })
+
   it('does not expose administrator navigation', () => {
     renderWithProviders(<Navbar />)
 

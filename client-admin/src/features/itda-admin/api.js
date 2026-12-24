@@ -65,6 +65,13 @@ export async function forwardItdaApplication(id, values) {
   return data.application
 }
 
+export async function releaseItdaDecisionNotification(id) {
+  const { data } = await api.post(
+    `/itda/applications/${encodeURIComponent(id)}/release-notification`,
+  )
+  return data
+}
+
 export async function fetchItdaBeneficiaries(params = {}) {
   const { data } = await api.get('/itda/beneficiaries', { params })
   return data
@@ -75,7 +82,59 @@ export async function fetchItdaSchemes() {
   return data.items
 }
 
+export async function fetchManagedItdaSchemes(params = {}) {
+  const { data } = await api.get('/itda/managed-schemes', { params })
+  return data.items
+}
+
+export async function createManagedItdaScheme(values) {
+  const { data } = await api.post('/itda/managed-schemes', values)
+  return data.scheme
+}
+
+export async function updateManagedItdaScheme(id, values) {
+  const { data } = await api.patch(`/itda/managed-schemes/${encodeURIComponent(id)}`, values)
+  return data.scheme
+}
+
+export async function deleteManagedItdaScheme(id) {
+  const { data } = await api.delete(`/itda/managed-schemes/${encodeURIComponent(id)}`)
+  return data
+}
+
+export async function submitManagedItdaScheme(id) {
+  const { data } = await api.post(`/itda/managed-schemes/${encodeURIComponent(id)}/submit`)
+  return data.scheme
+}
+
+export async function publishManagedItdaScheme(id) {
+  const { data } = await api.post(`/itda/managed-schemes/${encodeURIComponent(id)}/publish`)
+  return data
+}
+
+export async function uploadManagedItdaSchemeBanner(id, file) {
+  const body = new FormData()
+  body.append('banner', file)
+  const { data } = await api.post(`/itda/managed-schemes/${encodeURIComponent(id)}/banner`, body)
+  return data.scheme
+}
+
 export async function createItdaNotification(values) {
   const { data } = await api.post('/itda/notifications', values)
+  return data
+}
+
+export async function fetchItdaCallAvailability() {
+  const { data } = await api.get('/itda/voice/availability')
+  return data
+}
+
+export async function setItdaCallAvailability(available) {
+  const { data } = await api.patch('/itda/voice/availability', { available })
+  return data
+}
+
+export async function fetchItdaCallLogs(params = {}) {
+  const { data } = await api.get('/itda/voice/logs', { params })
   return data
 }

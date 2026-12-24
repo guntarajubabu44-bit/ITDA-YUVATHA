@@ -15,14 +15,14 @@ const refreshCookies = {
   admin: { name: 'yuvatha_admin_refresh', path: '/api/admin-auth' },
 }
 
-function cookieOptions(authType) {
+function cookieOptions(authType, rememberMe = false) {
   const secure = ['production', 'staging'].includes(config.nodeEnv)
   return {
     httpOnly: true,
     secure,
     sameSite: secure ? 'none' : 'lax',
     path: refreshCookies[authType].path,
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    maxAge: (rememberMe ? 30 : 7) * 24 * 60 * 60 * 1000,
   }
 }
 
@@ -32,9 +32,9 @@ function roleMatchesAuthType(role, authType) {
     : authType === 'student' && ['student', 'youth'].includes(role)
 }
 
-export function setRefreshCookie(response, token, authType) {
+export function setRefreshCookie(response, token, authType, rememberMe = false) {
   const { name } = refreshCookies[authType]
-  response.cookie(name, token, cookieOptions(authType))
+  response.cookie(name, token, cookieOptions(authType, rememberMe))
 }
 
 export function clearRefreshCookie(response, authType) {
@@ -42,15 +42,20 @@ export function clearRefreshCookie(response, authType) {
   response.clearCookie(name, cookieOptions(authType))
 }
 
-export async function issueSession(user, response, authType, { mfa = false } = {}) {
-  const refreshToken = issueRefreshToken(user, authType, { mfa })
+export async function issueSession(
+  user,
+  response,
+  authType,
+  { mfa = false, rememberMe = false } = {},
+) {
+  const refreshToken = issueRefreshToken(user, authType, { mfa, rememberMe })
   user.refreshTokenHash = hashRefreshToken(refreshToken)
   user.failedLoginAttempts = 0
   user.lockUntil = null
   user.lastLogin = new Date()
   if (authType === 'admin') user.adminSessionLastActivityAt = new Date()
   await user.save()
-  setRefreshCookie(response, refreshToken, authType)
+  setRefreshCookie(response, refreshToken, authType, rememberMe)
   return { accessToken: issueAccessToken(user, authType, { mfa }), user: publicUser(user) }
 }
 
@@ -85,12 +90,16 @@ export async function rotateSession(request, response, authType) {
     return null
   }
 
-  const requiresMfa = ['super_admin', 'state_admin'].includes(user.role)
+  const requiresMfa = ['super_admin', 'state_admin'].includes(user.role) && !config.adminMfaDisabled
   if (requiresMfa && (!user.totpEnabled || claims.mfa !== true)) return null
+  const sessionIdleTimeoutMs =
+    authType === 'admin' && claims.rememberMe === true
+      ? 7 * 24 * 60 * 60 * 1000
+      : config.adminSessionTimeoutMs
   if (
     authType === 'admin' &&
     user.adminSessionLastActivityAt &&
-    Date.now() - new Date(user.adminSessionLastActivityAt).getTime() > config.adminSessionTimeoutMs
+    Date.now() - new Date(user.adminSessionLastActivityAt).getTime() > sessionIdleTimeoutMs
   ) {
     await User.updateOne(
       { _id: user._id, refreshTokenHash: hashRefreshToken(token) },
@@ -100,7 +109,10 @@ export async function rotateSession(request, response, authType) {
     return null
   }
 
-  return issueSession(user, response, authType, { mfa: claims.mfa === true })
+  return issueSession(user, response, authType, {
+    mfa: claims.mfa === true,
+    rememberMe: claims.rememberMe === true,
+  })
 }
 
 export async function revokeSession(request, response, authType) {

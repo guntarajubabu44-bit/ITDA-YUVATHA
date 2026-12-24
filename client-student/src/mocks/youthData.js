@@ -36,7 +36,7 @@ export const initialDemoYouthProfile = {
 export const initialDemoApplications = [
   {
     id: 'YAP-2026-001',
-    opportunityId: 'upsc-study-circle',
+    opportunityId: 'digital-literacy-training',
     status: 'under_review',
     submittedAt: daysFromNow(-9),
     documentsReceived: 1,
@@ -47,7 +47,7 @@ export const initialDemoApplications = [
   },
   {
     id: 'YAP-2026-002',
-    opportunityId: 'python-foundations',
+    opportunityId: 'organic-farming-training',
     status: 'shortlisted',
     submittedAt: daysFromNow(-18),
     documentsReceived: 0,
@@ -55,6 +55,41 @@ export const initialDemoApplications = [
       { status: 'applied', date: daysFromNow(-18) },
       { status: 'under_review', date: daysFromNow(-14) },
       { status: 'shortlisted', date: daysFromNow(-7) },
+    ],
+  },
+  {
+    id: 'YAP-2026-003',
+    opportunityId: 'tailoring-embroidery-training',
+    status: 'applied',
+    submittedAt: daysFromNow(-4),
+    documentsReceived: 2,
+    timeline: [
+      { status: 'applied', date: daysFromNow(-4) },
+    ],
+  },
+  {
+    id: 'YAP-2026-004',
+    opportunityId: 'driving-training',
+    status: 'selected',
+    submittedAt: daysFromNow(-25),
+    documentsReceived: 3,
+    timeline: [
+      { status: 'applied', date: daysFromNow(-25) },
+      { status: 'under_review', date: daysFromNow(-20) },
+      { status: 'shortlisted', date: daysFromNow(-12) },
+      { status: 'selected', date: daysFromNow(-3) },
+    ],
+  },
+  {
+    id: 'YAP-2026-005',
+    opportunityId: 'hospitality-training',
+    status: 'rejected',
+    submittedAt: daysFromNow(-32),
+    documentsReceived: 1,
+    timeline: [
+      { status: 'applied', date: daysFromNow(-32) },
+      { status: 'under_review', date: daysFromNow(-28) },
+      { status: 'rejected', date: daysFromNow(-10) },
     ],
   },
 ]

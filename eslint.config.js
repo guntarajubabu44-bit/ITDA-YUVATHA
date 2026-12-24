@@ -2,11 +2,18 @@ import js from '@eslint/js'
 import prettier from 'eslint-config-prettier'
 import react from 'eslint-plugin-react'
 import reactHooks from 'eslint-plugin-react-hooks'
+import jsxA11y from 'eslint-plugin-jsx-a11y'
 import globals from 'globals'
 
 export default [
   {
-    ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**'],
+    ignores: [
+      '**/dist/**',
+      '**/node_modules/**',
+      '**/coverage/**',
+      '**/storybook-static/**',
+      '**/test-results/**',
+    ],
   },
   js.configs.recommended,
   {
@@ -31,5 +38,10 @@ export default [
       ...reactHooks.configs.recommended.rules,
       ...prettier.rules,
     },
+  },
+  {
+    files: ['packages/ui/src/**/*.{js,jsx}'],
+    plugins: { 'jsx-a11y': jsxA11y },
+    rules: jsxA11y.configs.recommended.rules,
   },
 ]

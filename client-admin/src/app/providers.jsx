@@ -5,6 +5,7 @@ import '../i18n'
 import { useAuthStore } from './store'
 import { refreshAdminSession } from '../services/axios'
 import { USE_MOCK_API } from '../services/runtimeConfig'
+import { AdminRealtimeProvider } from '../features/realtime/AdminRealtimeProvider'
 
 function AuthSessionBootstrap() {
   const clearSession = useAuthStore((state) => state.clearSession)
@@ -52,7 +53,7 @@ export default function AppProviders({ children }) {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <AuthSessionBootstrap />
-        {children}
+        <AdminRealtimeProvider>{children}</AdminRealtimeProvider>
       </BrowserRouter>
     </QueryClientProvider>
   )

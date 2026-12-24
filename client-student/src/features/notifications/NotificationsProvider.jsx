@@ -1,14 +1,46 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { REALTIME_EVENTS } from '@yuvatha/shared/realtime'
+import { useRealtimeSocket } from '@yuvatha/ui'
 import { useAuthStore } from '../../app/store'
+import { refreshAccessToken } from '../../services/axios'
 import { USE_MOCK_API } from '../../services/runtimeConfig'
+import {
+  applyStudentNotification,
+  applyStudentRealtimeEvent,
+  refreshStudentRealtimeQueries,
+} from '../realtime/realtimeCache'
 import { fetchNotifications } from './api'
 import { listenForForegroundPush } from './push'
+
+const socketUrl = import.meta.env.VITE_SOCKET_URL || ''
+
+// The values the classic UI already shows (notifications.connection.*).
+const legacyConnectionState = {
+  idle: 'demo',
+  connecting: 'connecting',
+  connected: 'connected',
+  reconnecting: 'disconnected',
+  offline: 'disconnected',
+}
 
 const NotificationsContext = createContext(null)
 
 function mergeNotification(items, notification) {
   return [notification, ...items.filter((item) => item.id !== notification.id)].slice(0, 50)
+}
+
+function withNotification(data, notification) {
+  if (!data) return data
+  const items = data.items || []
+  const isNew = !items.some((item) => item.id === notification.id)
+  return {
+    ...data,
+    items: mergeNotification(items, notification),
+    ...(Number.isFinite(data.unreadCount) && isNew && !notification.isRead
+      ? { unreadCount: data.unreadCount + 1 }
+      : {}),
+  }
 }
 
 function clearLegacyNotificationCache() {
@@ -29,7 +61,6 @@ export function NotificationsProvider({ children }) {
   const queryClient = useQueryClient()
   const previewKey = useMemo(() => ['notifications', 'preview', user?.id], [user?.id])
   const feedKey = useMemo(() => ['notifications', 'feed', user?.id], [user?.id])
-  const [connectionState, setConnectionState] = useState('signedOut')
   const [toastNotification, setToastNotification] = useState(null)
   const [soundEnabled, setSoundEnabled] = useState(() => {
     try {
@@ -55,37 +86,19 @@ export function NotificationsProvider({ children }) {
     refetchIntervalInBackground: false,
   })
 
-  useEffect(() => {
-    if (!user) {
-      setConnectionState('signedOut')
-      setToastNotification(null)
-      return undefined
-    }
+  const soundRef = useRef(soundEnabled)
+  soundRef.current = soundEnabled
 
-    const socketUrl = import.meta.env.VITE_SOCKET_URL
-    if (USE_MOCK_API || !socketUrl) {
-      setConnectionState('demo')
-      return undefined
-    }
-
-    setConnectionState('connecting')
-    let socket
-    let active = true
-    let stopForegroundPush = () => {}
-    let foregroundGeneration = 0
-    const addNotification = (payload) => {
+  const addNotification = useCallback(
+    (payload) => {
       const notification = payload?.notification || payload
       if (!notification?.id) return
-      queryClient.setQueryData(previewKey, (data) => {
-        if (!data) return data
-        return { ...data, items: mergeNotification(data.items || [], notification) }
-      })
-      queryClient.setQueryData(feedKey, (data) => {
-        if (!data) return data
-        return { ...data, items: mergeNotification(data.items || [], notification) }
-      })
+      applyStudentNotification(queryClient, notification)
+      queryClient.setQueryData(previewKey, (data) => withNotification(data, notification))
+      queryClient.setQueryData(feedKey, (data) => withNotification(data, notification))
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'next-list'] })
       setToastNotification(notification)
-      if (soundEnabled && typeof window.AudioContext === 'function') {
+      if (soundRef.current && typeof window.AudioContext === 'function') {
         const audio = new window.AudioContext()
         const oscillator = audio.createOscillator()
         const gain = audio.createGain()
@@ -99,31 +112,42 @@ export function NotificationsProvider({ children }) {
           void audio.close()
         }
       }
+    },
+    [feedKey, previewKey, queryClient],
+  )
+
+  const realtimeEnabled = Boolean(user && accessToken && socketUrl && !USE_MOCK_API)
+  const { status: realtimeStatus } = useRealtimeSocket({
+    url: socketUrl,
+    enabled: realtimeEnabled,
+    sessionKey: user?.id,
+    getToken: () => useAuthStore.getState().accessToken,
+    onEvent: (event, payload) => {
+      if (event === REALTIME_EVENTS.notificationCreated) addNotification(payload)
+      else applyStudentRealtimeEvent(queryClient, event, payload)
+    },
+    onReconnect: () => refreshStudentRealtimeQueries(queryClient),
+    onAuthError: () =>
+      refreshAccessToken().catch((error) => {
+        if (error.response?.status === 401) useAuthStore.getState().clearSession()
+      }),
+  })
+  const connectionState = !user
+    ? 'signedOut'
+    : realtimeEnabled
+      ? legacyConnectionState[realtimeStatus]
+      : 'demo'
+
+  useEffect(() => {
+    if (!user) {
+      setToastNotification(null)
+      return undefined
     }
-
-    import('socket.io-client')
-      .then(({ io }) => {
-        if (!active) return
-        socket = io(socketUrl, {
-          auth: { token: accessToken },
-          reconnection: true,
-          reconnectionDelay: 1000,
-          reconnectionDelayMax: 30_000,
-          reconnectionAttempts: Infinity,
-        })
-        socket.on('connect', () => {
-          setConnectionState('connected')
-        })
-        socket.on('disconnect', () => setConnectionState('disconnected'))
-        socket.on('connect_error', () => setConnectionState('disconnected'))
-        socket.on('notification:new', addNotification)
-      })
-      .catch((error) => {
-        if (!active) return
-        console.warn('Unable to load real-time notifications.', error)
-        setConnectionState('disconnected')
-      })
-
+    // As before: foreground push runs only where live updates are configured.
+    if (USE_MOCK_API || !socketUrl) return undefined
+    let active = true
+    let stopForegroundPush = () => {}
+    let foregroundGeneration = 0
     const handleForegroundPush = (payload) => {
       const data = payload.data || {}
       let notification = data.notification
@@ -176,9 +200,8 @@ export function NotificationsProvider({ children }) {
       window.removeEventListener('yuvatha:push-enabled', startForegroundPush)
       window.removeEventListener('yuvatha:push-disabled', stopPushListener)
       stopPushListener()
-      socket?.disconnect()
     }
-  }, [accessToken, feedKey, previewKey, queryClient, soundEnabled, user])
+  }, [addNotification, user])
 
   const value = useMemo(
     () => ({
@@ -189,6 +212,7 @@ export function NotificationsProvider({ children }) {
       previewLoading: previewQuery.isLoading,
       previewError: previewQuery.error,
       connectionState,
+      realtimeStatus: realtimeEnabled ? realtimeStatus : 'idle',
       toastNotification,
       dismissToast: () => setToastNotification(null),
       soundEnabled,
@@ -203,6 +227,8 @@ export function NotificationsProvider({ children }) {
     }),
     [
       connectionState,
+      realtimeEnabled,
+      realtimeStatus,
       previewQuery.data,
       previewQuery.error,
       previewQuery.isLoading,
@@ -216,6 +242,17 @@ export function NotificationsProvider({ children }) {
 
 export function useNotifications() {
   const context = useContext(NotificationsContext)
-  if (!context) throw new Error('useNotifications must be used within NotificationsProvider.')
-  return context
+  if (context) return context
+  return {
+    notifications: [],
+    unreadCount: 0,
+    previewLoading: false,
+    previewError: null,
+    connectionState: 'signedOut',
+    realtimeStatus: 'idle',
+    toastNotification: null,
+    dismissToast: () => {},
+    soundEnabled: false,
+    setSoundEnabled: () => {},
+  }
 }

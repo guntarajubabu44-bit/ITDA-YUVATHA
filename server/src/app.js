@@ -24,8 +24,13 @@ import { itdas } from './data/itdas.js'
 import Itda from './models/Itda.js'
 import locationRoutes from './routes/locations.js'
 import adminRoutes from './routes/admin.js'
+import adminWorkspaceRoutes from './routes/adminWorkspace.js'
+import studentAccountRoutes from './routes/studentAccount.js'
+import { studentWorkflowRoutes } from './routes/workflowExtension.js'
+import studentOpportunityRoutes from './routes/studentOpportunities.js'
 import youthRoutes from './routes/youth.js'
 import healthRoutes from './routes/health.js'
+import exotelVoiceRoutes from './routes/exotelVoice.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { responseEnvelope } from './middleware/responseEnvelope.js'
 import { logger } from './utils/logger.js'
@@ -55,7 +60,15 @@ app.use(
   cors({
     origin: config.clientOrigins,
     credentials: true,
-    allowedHeaders: ['Accept-Language', 'Authorization', 'Content-Type', 'X-CSRF-Token'],
+    allowedHeaders: [
+      'Accept-Language',
+      'Authorization',
+      'Content-Type',
+      'X-CSRF-Token',
+      'X-Document-Type',
+      'X-File-Name',
+      'X-File-Type',
+    ],
   }),
 )
 app.use(express.json({ limit: '1mb' }))
@@ -76,7 +89,7 @@ app.use(
   '/api/state',
   adminIpAllowlist,
   authenticateAdmin,
-  authorizeRoles('state_admin'),
+  authorizeRoles('state_admin', 'super_admin'),
   scopeGuard,
   stateRoutes,
 )
@@ -97,11 +110,16 @@ app.use(
   reportRoutes,
 )
 app.use('/api', healthRoutes)
+app.use('/api/exotel/voice', exotelVoiceRoutes)
+app.use('/api', studentAccountRoutes)
+app.use('/api', studentWorkflowRoutes)
+app.use('/api', studentOpportunityRoutes)
 app.use('/api', publicRoutes)
 app.use('/api', locationRoutes)
 app.use('/api', studentCertificateRoutes)
 app.use('/api', studentPortalRoutes)
 app.use('/api', adminRoutes)
+app.use('/api', adminWorkspaceRoutes)
 app.use('/api/youth', youthRoutes)
 app.use('/api/auth', authRoutes)
 app.use('/api/admin-auth', adminAuthRoutes)
@@ -377,6 +395,7 @@ app.get('/api/admin/users', async (request, response) => {
     items: users.map((admin) => ({
       id: String(admin._id),
       name: admin.fullName,
+      loginId: admin.loginId || '',
       email: admin.email || '',
       mobile: admin.mobile,
       role: admin.role,

@@ -46,6 +46,7 @@ function authenticateAs(expectedType) {
       if (
         expectedType === 'admin' &&
         ['super_admin', 'state_admin'].includes(user.role) &&
+        !config.adminMfaDisabled &&
         (!user.totpEnabled || claims.mfa !== true)
       ) {
         return response.status(403).json({ message: 'Two-factor verification is required.' })
@@ -82,6 +83,22 @@ function authenticateAs(expectedType) {
 export const authenticateStudent = authenticateAs('student')
 export const authenticateAdmin = authenticateAs('admin')
 export const authenticate = authenticateStudent
+
+// Accepts either a student or an administrator access token, then runs the matching
+// authenticator so every account check (status, session version, MFA, idle timeout) still applies.
+export function authenticateAnyUser(request, response, next) {
+  const token = request.get('authorization')?.replace(/^Bearer\s+/i, '')
+  if (!token) return authError(response)
+  let claims
+  try {
+    claims = jwt.verify(token, config.accessSecret)
+  } catch {
+    return authError(response, 'The access token is invalid or expired.')
+  }
+  if (claims.authType === 'admin') return authenticateAdmin(request, response, next)
+  if (claims.authType === 'student') return authenticateStudent(request, response, next)
+  return response.status(403).json({ message: 'This token cannot access this application.' })
+}
 
 export function authorizeRoles(...roles) {
   return (request, response, next) => {

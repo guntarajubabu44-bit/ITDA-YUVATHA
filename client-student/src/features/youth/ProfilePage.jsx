@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import { Button, Card, ConfirmDialog, ErrorState, Input, Select, Toast } from '../../components/ui'
 import LanguageToggle from '../../components/layout/LanguageToggle'
 import SearchableLocationSelect from '../itda/SearchableLocationSelect'
@@ -50,6 +51,7 @@ function calculateAge(dateOfBirth) {
 
 export default function ProfilePage() {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleteRequested, setDeleteRequested] = useState(false)
@@ -210,6 +212,7 @@ export default function ProfilePage() {
         notificationPreferences: profile.notificationPreferences || {},
       })
       queryClient.invalidateQueries({ queryKey: ['youth', 'dashboard'] })
+      navigate('/schemes', { replace: true })
     },
   })
 

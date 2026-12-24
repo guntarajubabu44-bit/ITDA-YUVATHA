@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
@@ -29,6 +30,14 @@ const documentTypeValues = ['aadhaar', 'identity', 'caste', 'education', 'other'
 const acceptedDocumentTypes = ['application/pdf', 'image/jpeg', 'image/png']
 const maximumDocumentSize = 5 * 1024 * 1024
 
+// Document errors from the server (wrong type, too large, limit reached) are written for students, so show them.
+function documentErrorMessage(error, fallback) {
+  const status = error?.response?.status
+  const serverMessage = error?.response?.data?.message
+  if (status >= 400 && status < 500 && typeof serverMessage === 'string' && serverMessage.trim()) return serverMessage
+  return error?.userMessage || fallback
+}
+
 function locationLabel(location, language) {
   return language === 'te' && location?.nameTe ? location.nameTe : location?.name || ''
 }
@@ -44,6 +53,8 @@ function calculateAge(dateOfBirth) {
 
 export default function ProfilePage() {
   const { t, i18n } = useTranslation()
+  const location = useLocation()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleteRequested, setDeleteRequested] = useState(false)
@@ -59,14 +70,16 @@ export default function ProfilePage() {
     dateOfBirth: z.string().min(1, t('youth.validation.dateOfBirth')),
     gender: z.string().min(1, t('youth.validation.gender')),
     mobile: z.string().trim().min(7, t('youth.validation.mobile')),
-    email: z.string().trim().email(t('youth.validation.email')),
+    email: z.string().trim().email(t('youth.validation.email')).or(z.literal('')),
     district: z.string().trim().min(2, t('youth.validation.district')),
+    category: z.string().min(1, t('youth.validation.category')),
     itdaSlug: z.string().min(1, t('youth.validation.itda')),
     mandalId: z.string().min(1, t('youth.validation.mandal')),
     gramPanchayatId: z.string().optional(),
     panchayatId: z.string().optional(),
     villageId: z.string().optional(),
     village: z.string().trim().min(2, t('youth.validation.village')),
+    address: z.string().trim().min(2, t('youth.validation.address')),
     qualification: z.string().min(1, t('youth.validation.qualification')),
     specialization: z.string().trim(),
     experience: z.string().trim(),
@@ -84,12 +97,14 @@ export default function ProfilePage() {
       mobile: '',
       email: '',
       district: '',
+      category: '',
       itdaSlug: '',
       mandalId: '',
       gramPanchayatId: '',
       panchayatId: '',
       villageId: '',
       village: '',
+      address: '',
       qualification: '',
       specialization: '',
       experience: '',
@@ -101,14 +116,17 @@ export default function ProfilePage() {
 
   const selectedItdaSlug = watch('itdaSlug')
   const selectedItdaOption = itdasQuery.data?.items?.find((itda) => itda.slug === selectedItdaSlug)
+  const selectedItdaMandalLookupId = [2011, 2025].includes(selectedItdaOption?.dataYear)
+    ? selectedItdaSlug
+    : selectedItdaOption?.locationId || selectedItdaSlug
   const itdaDetailQuery = useQuery({
     queryKey: ['itda', 'profile-mandals', selectedItdaSlug],
     queryFn: () => fetchItda(selectedItdaSlug),
     enabled: Boolean(selectedItdaSlug),
   })
   const mandalsQuery = useQuery({
-    queryKey: ['location', 'profile-mandals', selectedItdaSlug],
-    queryFn: () => fetchItdaMandals(selectedItdaOption?.locationId || selectedItdaSlug),
+    queryKey: ['location', 'profile-mandals', selectedItdaMandalLookupId],
+    queryFn: () => fetchItdaMandals(selectedItdaMandalLookupId),
     enabled: Boolean(selectedItdaSlug),
   })
   const normalizedMandals = mandalsQuery.data?.items || []
@@ -172,6 +190,9 @@ export default function ProfilePage() {
         notificationPreferences: profile.notificationPreferences || {},
       })
       queryClient.invalidateQueries({ queryKey: ['youth', 'dashboard'] })
+      if (profile.profileComplete && (location.state?.completeProfile || !profileQuery.data?.profileComplete)) {
+        navigate('/student/dashboard', { replace: true })
+      }
     },
   })
 
@@ -260,7 +281,7 @@ export default function ProfilePage() {
       const { url } = await fetchYouthDocumentDownload(documentItem.id)
       window.location.assign(url)
     } catch (error) {
-      setDocumentError(error.userMessage || error.message || t('errors.network'))
+      setDocumentError(documentErrorMessage(error, t('errors.network')))
     }
   }
 
@@ -274,6 +295,7 @@ export default function ProfilePage() {
 
   const profile = profileQuery.data
   const genderOptions = ['female', 'male', 'nonBinary', 'preferNotToSay'].map((value) => ({ value, label: t(`youth.genders.${value}`) }))
+  const categoryOptions = ['SC', 'ST', 'BC', 'OC'].map((value) => ({ value, label: t(`youth.categories.${value}`) }))
   const qualificationOptions = ['10th', 'intermediate', 'diploma', 'degree', 'postgraduate'].map((value) => ({ value, label: t(`opportunities.qualifications.${value}`) }))
   const itdaOptions = itdasQuery.data.items.map((itda) => ({ value: itda.slug, label: itda.name }))
   const mandalOptions = mandals.map((mandal) => ({ value: mandal.id, label: locationLabel(mandal, i18n.language) }))
@@ -299,9 +321,10 @@ export default function ProfilePage() {
               <Input label={t('youth.fields.fullName')} error={errors.fullName?.message} autoComplete="name" {...register('fullName')} />
               <Input type="date" label={t('youth.fields.dateOfBirth')} error={errors.dateOfBirth?.message} {...register('dateOfBirth')} />
               <Select label={t('youth.fields.gender')} options={genderOptions} placeholder={t('styleguide.choose')} error={errors.gender?.message} {...register('gender')} />
-              <Input label={t('youth.fields.mobile')} type="tel" autoComplete="tel" error={errors.mobile?.message} {...register('mobile')} />
+              <Input label={t('youth.fields.mobile')} type="tel" autoComplete="tel" error={errors.mobile?.message} readOnly {...register('mobile')} />
               <Input label={t('youth.fields.email')} type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
               <Input label={t('youth.fields.district')} error={errors.district?.message} {...register('district')} />
+              <Select label={t('youth.fields.category')} options={categoryOptions} placeholder={t('styleguide.choose')} error={errors.category?.message} {...register('category')} />
             </div>
           </section>
 
@@ -405,6 +428,7 @@ export default function ProfilePage() {
               )}
               {!requiresGramPanchayatHierarchy && !hasCensusVillageList && <Input label={t('youth.fields.village')} error={errors.village?.message} {...register('village')} />}
               <Select label={t('youth.fields.qualification')} options={qualificationOptions} placeholder={t('styleguide.choose')} error={errors.qualification?.message} {...register('qualification')} />
+              <Input label={t('youth.fields.address')} error={errors.address?.message} {...register('address')} />
               <Input label={t('youth.fields.specialization')} error={errors.specialization?.message} {...register('specialization')} />
               <Input label={t('youth.fields.experience')} error={errors.experience?.message} {...register('experience')} />
               <Input label={t('youth.fields.skills')} hint={t('youth.skillsHint')} error={errors.skillsInput?.message} {...register('skillsInput')} />
@@ -506,7 +530,7 @@ export default function ProfilePage() {
                 {uploadMutation.isPending && <p role="status" className="mt-3 text-sm text-forest-800">{t('youth.documentUploading')}</p>}
                 {uploadMutation.isSuccess && <p role="status" className="mt-3 text-sm text-forest-800">{t('youth.documentUploadSuccess')}</p>}
                 {documentError && <p role="alert" className="mt-3 text-sm text-red-700">{documentError}</p>}
-                {uploadMutation.isError && <p role="alert" className="mt-3 text-sm text-red-700">{uploadMutation.error?.userMessage || t('errors.network')}</p>}
+                {uploadMutation.isError && <p role="alert" className="mt-3 text-sm text-red-700">{documentErrorMessage(uploadMutation.error, t('errors.network'))}</p>}
               </div>
             ) : (
               <div id="document-list-panel" role="tabpanel" aria-labelledby="document-list-tab">
@@ -552,8 +576,11 @@ export default function ProfilePage() {
             <Button type="submit" loading={updateMutation.isPending}>{t('youth.saveProfile')}</Button>
             <Button type="button" variant="outline" onClick={() => setConfirmDelete(true)}>{t('youth.requestDeletion')}</Button>
             <Button type="button" variant="ghost" onClick={() => {
-              const { maskedIdentity, isDemo, skills, ...values } = profile
-              reset({ ...values, itdaSlug: profile.itdaSlug || profile.itdaId, skillsInput: (skills || []).join(', ') })
+              const values = { ...profile }
+              delete values.maskedIdentity
+              delete values.isDemo
+              delete values.skills
+              reset({ ...values, itdaSlug: profile.itdaSlug || profile.itdaId, skillsInput: (profile.skills || []).join(', ') })
             }}>{t('youth.resetChanges')}</Button>
           </div>
         </form>

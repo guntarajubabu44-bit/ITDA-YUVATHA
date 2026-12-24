@@ -58,12 +58,12 @@ export async function scanUploadedFile(file) {
   throw error
 }
 
-export async function savePrivateFile(file, allowedTypes) {
+export async function savePrivateFile(file, allowedTypes, { maxBytes = 2 * 1024 * 1024 } = {}) {
   const type = fileTypes[file.mimetype]
   const extension = extname(file.originalname).toLowerCase()
   if (
     !file.buffer ||
-    file.buffer.length > 2 * 1024 * 1024 ||
+    file.buffer.length > maxBytes ||
     !type ||
     !allowedTypes.includes(file.mimetype) ||
     !type.matches(file.buffer) ||

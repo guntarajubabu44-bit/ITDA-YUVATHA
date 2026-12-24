@@ -2,7 +2,12 @@ import axios from 'axios'
 import i18n from '../i18n'
 import { useAuthStore } from '../app/store'
 import { API_ERROR_CODES, getApiErrorDetails } from './apiErrors'
-import { withAdminSessionRefreshLock } from './sessionRefresh'
+import {
+  adminAuthenticationErrorMessage,
+  isAdminAuthenticationRequest,
+  shouldRefreshAdminSession,
+  withAdminSessionRefreshLock,
+} from './sessionRefresh'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
@@ -81,11 +86,8 @@ api.interceptors.response.use(
   },
   async (error) => {
     const request = error.config
-    const isUnauthorized = error.response?.status === 401
-    const isRefreshRequest =
-      request?.url?.includes('/auth/refresh') || request?.url?.includes('/admin-auth/refresh')
 
-    if (isUnauthorized && request && !request._retry && !isRefreshRequest) {
+    if (shouldRefreshAdminSession(error)) {
       request._retry = true
       try {
         const { accessToken } = await refreshAdminSession()
@@ -102,7 +104,12 @@ api.interceptors.response.use(
       }
     }
 
-    Object.assign(error, getApiErrorDetails(error))
+    const errorDetails = getApiErrorDetails(error)
+    if (error.response?.status === 401 && isAdminAuthenticationRequest(request?.url)) {
+      errorDetails.userMessage =
+        adminAuthenticationErrorMessage(error) || i18n.t('errors.genericBody')
+    }
+    Object.assign(error, errorDetails)
     return Promise.reject(error)
   },
 )

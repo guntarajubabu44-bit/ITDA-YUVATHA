@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../app/store'
 import { Button, Card, ErrorState, Input, Select, Skeleton, Textarea } from '../../components/ui'
 import {
@@ -50,6 +51,7 @@ function calculateAge(value) {
 
 export default function StudentProfilePage() {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const user = useAuthStore((state) => state.user)
   const queryClient = useQueryClient()
   const [values, setValues] = useState(initialValues)
@@ -98,13 +100,14 @@ export default function StudentProfilePage() {
       setPhoto(null)
       setSaved(true)
       setErrors({})
+      navigate('/schemes', { replace: true })
     },
   })
 
   useEffect(() => {
     const profile = profileQuery.data
     if (!profile) return
-    setValues({
+    const savedValues = {
       fullName: profile.fullName || '',
       mobile: profile.mobile || '',
       email: profile.email || '',
@@ -116,8 +119,16 @@ export default function StudentProfilePage() {
       mandalId: profile.mandalId || '',
       villageId: profile.villageId || '',
       address: profile.address || '',
-    })
-  }, [profileQuery.data])
+    }
+    const draftKey = `yuvatha:student-profile-draft:${user?.id || 'current'}`
+    try {
+      const draft = JSON.parse(window.localStorage.getItem(draftKey) || 'null')
+      setValues(draft?.values ? { ...savedValues, ...draft.values } : savedValues)
+      setStep(0)
+    } catch {
+      setValues(savedValues)
+    }
+  }, [profileQuery.data, user?.id])
 
   useEffect(() => {
     if (!photo) {
@@ -179,7 +190,18 @@ export default function StudentProfilePage() {
   }
 
   const updateValue = (field, value) => {
-    setValues((current) => ({ ...current, [field]: value }))
+    setValues((current) => {
+      const next = { ...current, [field]: value }
+      try {
+        window.localStorage.setItem(
+          `yuvatha:student-profile-draft:${user?.id || 'current'}`,
+          JSON.stringify({ values: next, step }),
+        )
+      } catch {
+        // The profile can still be saved when browser storage is unavailable.
+      }
+      return next
+    })
     setErrors((current) => ({ ...current, [field]: '' }))
     setSaved(false)
   }
@@ -204,14 +226,31 @@ export default function StudentProfilePage() {
     setErrors((current) => ({ ...current, ...nextErrors }))
     return Object.keys(nextErrors).length === 0
   }
-  const handleNext = (event) => {
+  const handleNext = async (event) => {
     event.preventDefault()
     if (!validateStep()) return
+    // Earlier steps only advance: the API validates the whole profile, so saving
+    // before the later steps' required fields (category, address…) are filled
+    // would always be rejected. Progress is kept as a local draft meanwhile.
     if (step < steps.length - 1) {
-      setStep((current) => current + 1)
+      const nextStep = step + 1
+      setStep(nextStep)
+      try {
+        window.localStorage.setItem(
+          `yuvatha:student-profile-draft:${user?.id || 'current'}`,
+          JSON.stringify({ values, step: nextStep }),
+        )
+      } catch {
+        // Continue the wizard even when the browser blocks local storage.
+      }
       return
     }
-    saveMutation.mutate()
+    try {
+      await saveMutation.mutateAsync()
+      window.localStorage.removeItem(`yuvatha:student-profile-draft:${user?.id || 'current'}`)
+    } catch {
+      // The mutation error is shown inline and the current step stays open.
+    }
   }
   const handlePhotoChange = (event) => {
     const file = event.target.files?.[0]

@@ -110,6 +110,22 @@ describe('AuthPage OTP login', () => {
       )
     })
 
+    it('shows the provided registration photos', () => {
+      renderWithProviders(
+        <Routes>
+          <Route path="/register" element={<AuthPage />} />
+        </Routes>,
+        { route: '/register' },
+      )
+
+      expect(screen.getByRole('img', { name: 'Student using a laptop outdoors' })).toHaveStyle({
+        backgroundImage: "url('/images/student-registration-reference.png')",
+      })
+      expect(screen.getByRole('img', { name: 'Young professional outdoors' })).toHaveStyle({
+        backgroundImage: "url('/images/student-registration-reference.png')",
+      })
+    })
+
     it('saves selected LGD location IDs from the cascading location lists', async () => {
       const user = userEvent.setup()
       api.get.mockImplementation((path) => {
@@ -375,12 +391,8 @@ describe('AuthPage OTP login', () => {
       await user.selectOptions(await screen.findByLabelText('ITDA'), 'paderu')
       await user.selectOptions(await screen.findByLabelText('Mandal'), '04845')
 
-      expect(screen.getByLabelText('Gram Panchayat')).toBeDisabled()
-      expect(
-        within(screen.getByLabelText('Gram Panchayat')).getByRole('option', {
-          name: 'Not available in Census 2011 data',
-        }),
-      ).toBeInTheDocument()
+      // No official Gram Panchayat data for this mandal, so the field is hidden.
+      expect(screen.queryByLabelText('Gram Panchayat')).not.toBeInTheDocument()
       expect(
         await screen.findByText(/does not provide a verified Gram Panchayat-to-village mapping/),
       ).toBeInTheDocument()

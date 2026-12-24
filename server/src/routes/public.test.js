@@ -66,8 +66,12 @@ test('lists current schemes as opportunities with bounded pagination', async () 
   Scheme.find = (value) => {
     assert.deepEqual(value, filter)
     query = {
-      populate() { return this },
-      sort() { return this },
+      populate() {
+        return this
+      },
+      sort() {
+        return this
+      },
       skip(value) {
         assert.equal(value, 0)
         return this
@@ -77,15 +81,17 @@ test('lists current schemes as opportunities with bounded pagination', async () 
         return this
       },
       async lean() {
-        return [{
-          _id: '507f1f77bcf86cd799439011',
-          title: 'Youth Training',
-          description: 'Training opportunity',
-          startDate: new Date('2026-01-01T00:00:00.000Z'),
-          endDate: new Date('2027-01-01T00:00:00.000Z'),
-          eligibility: { categories: ['ST'], education: ['degree'], itdas: [] },
-          requiredDocuments: ['caste certificate'],
-        }]
+        return [
+          {
+            _id: '507f1f77bcf86cd799439011',
+            title: 'Youth Training',
+            description: 'Training opportunity',
+            startDate: new Date('2026-01-01T00:00:00.000Z'),
+            endDate: new Date('2027-01-01T00:00:00.000Z'),
+            eligibility: { categories: ['ST'], education: ['degree'], itdas: [] },
+            requiredDocuments: ['caste certificate'],
+          },
+        ]
       },
     }
     return query

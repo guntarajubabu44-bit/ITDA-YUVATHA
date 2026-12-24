@@ -27,6 +27,18 @@ describe('getApiErrorDetails', () => {
     })
   })
 
+  it('shows the server retry message for rate-limited requests', () => {
+    expect(getApiErrorDetails({
+      response: {
+        status: 429,
+        data: { message: 'Too many administrator login attempts. Try again in 15 minutes.' },
+      },
+    })).toEqual({
+      apiCode: API_ERROR_CODES.RATE_LIMITED,
+      userMessage: 'Too many administrator login attempts. Try again in 15 minutes.',
+    })
+  })
+
   it('keeps the session-expired fallback when an unauthorized response has no message', () => {
     expect(getApiErrorDetails({ response: { status: 401, data: {} } }).userMessage)
       .toBe('Your session has expired. Please sign in again.')

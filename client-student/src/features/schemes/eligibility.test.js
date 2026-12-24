@@ -28,6 +28,15 @@ describe('getSchemeEligibility', () => {
     expect(getSchemeEligibility(profile, scheme)).toEqual({ eligible: true, reasons: [] })
   })
 
+  it('matches common education names within the same qualification level', () => {
+    expect(
+      getSchemeEligibility(
+        { ...profile, education: 'B.Tech' },
+        { ...scheme, eligibility: { ...scheme.eligibility, education: ['Degree'] } },
+      ).eligible,
+    ).toBe(true)
+  })
+
   it('requires a complete profile before evaluating scheme rules', () => {
     expect(getSchemeEligibility(null, scheme)).toEqual({
       eligible: false,
@@ -56,5 +65,18 @@ describe('getSchemeEligibility', () => {
       'district',
       'itda',
     ])
+  })
+
+  it('enforces the scheme target ITDA and mandal', () => {
+    const targeted = {
+      eligibility: {},
+      targetItda: { id: 'itda-1' },
+      targetMandal: { id: 'mandal-1' },
+    }
+    expect(getSchemeEligibility(profile, targeted)).toEqual({ eligible: true, reasons: [] })
+    expect(getSchemeEligibility({ ...profile, mandalId: 'mandal-2' }, targeted)).toEqual({
+      eligible: false,
+      reasons: [{ key: 'mandal' }],
+    })
   })
 })

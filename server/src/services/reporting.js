@@ -118,7 +118,9 @@ function dimensionPipeline(match, { field, model, nameField }) {
       },
       { $unwind: { path: '$_profile', preserveNullAndEmptyArrays: true } },
     )
-    dimensionExpression = '$_profile.mandal'
+    dimensionExpression = {
+      $ifNull: ['$_profile.profileData.mandal', '$_profile.mandal'],
+    }
   }
 
   pipeline.push({

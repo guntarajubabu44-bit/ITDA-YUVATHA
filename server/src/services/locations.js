@@ -9,7 +9,7 @@ import { itdas as staticItdas } from '../data/itdas.js'
 const staticItdaCodes = new Set(staticItdas.flatMap((itda) => [itda.id, itda.slug]))
 const staticMandalLocations = new Map()
 const staticVillageLocations = new Map()
-for (const itda of staticItdas.filter((entry) => entry.villageData?.censusDistrictCode)) {
+for (const itda of staticItdas) {
   for (const mandal of itda.mandals) {
     staticMandalLocations.set(mandal.id, { _id: mandal.id, itdaCode: itda.id, isStatic: true })
     for (const village of mandal.villages || []) {
@@ -20,11 +20,6 @@ for (const itda of staticItdas.filter((entry) => entry.villageData?.censusDistri
         isStatic: true,
       })
     }
-  }
-}
-for (const itda of staticItdas.filter((entry) => entry.supportsGramPanchayats)) {
-  for (const mandal of itda.mandals) {
-    staticMandalLocations.set(mandal.id, { _id: mandal.id, itdaCode: itda.id, isStatic: true })
   }
 }
 

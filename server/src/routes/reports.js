@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs'
 import PDFDocument from 'pdfkit'
 import { applicationStatuses } from '../models/Application.js'
 import { getApplicationReports } from '../services/reporting.js'
+import { publishReportReady } from '../realtime/index.js'
 
 const router = Router()
 const reportGroups = [
@@ -62,6 +63,7 @@ router.get('/export.csv', async (request, response) => {
     'Content-Type': 'text/csv; charset=utf-8',
     'Content-Disposition': 'attachment; filename="yuvatha-reports.csv"',
   })
+  publishReportReady(request, { userId: request.user._id, report: 'applications', format: 'csv' })
   return response.send(csv)
 })
 
@@ -105,6 +107,7 @@ router.get('/export.xlsx', async (request, response) => {
     'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     'Content-Disposition': 'attachment; filename="yuvatha-reports.xlsx"',
   })
+  publishReportReady(request, { userId: request.user._id, report: 'applications', format: 'xlsx' })
   return response.send(Buffer.from(buffer))
 })
 
@@ -148,6 +151,13 @@ router.get('/export.pdf', async (request, response) => {
   for (const item of report.monthlyTrend) {
     pdf.fontSize(9).fillColor('#334155').text(`${item.month}  |  ${item.total} applications`)
   }
+  response.once('finish', () =>
+    publishReportReady(request, {
+      userId: request.user._id,
+      report: 'applications',
+      format: 'pdf',
+    }),
+  )
   pdf.end()
 })
 

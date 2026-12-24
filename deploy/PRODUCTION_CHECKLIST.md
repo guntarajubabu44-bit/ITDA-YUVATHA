@@ -10,7 +10,7 @@
 - [ ] Keep `TOTP_ENCRYPTION_KEY` stable across releases; rotating it requires affected administrators to enroll again.
 - [ ] Configure production SMS and SMTP credentials. `OTP_MODE=test` is forbidden in production.
 - [ ] Integrate and test a real virus scanner before accepting production uploads. Production is configured to reject uploads until the scanner adapter is integrated.
-- [ ] Provision the initial Super Admin through `SUPER_ADMIN_*`, complete TOTP enrollment, and remove bootstrap password values from the deployment environment afterward.
+- [ ] Provision the initial Super Admin through `SUPER_ADMIN_*` or the protected one-time `/super-admin/register` flow using a 32-byte `SUPER_ADMIN_SETUP_TOKEN`; complete TOTP enrollment, then remove bootstrap credentials/token from the deployment environment.
 - [ ] Configure DNS and valid certificates for `yuvatha.example.gov.in` and `admin.yuvatha.example.gov.in`. Keep the admin DNS record unadvertised; do not treat an unlisted hostname as an access control.
 - [ ] Restrict the admin hostname at the network layer or with `ADMIN_IP_ALLOWLIST` where operationally possible.
 - [ ] Set `CLIENT_STUDENT_URL`, `CLIENT_ADMIN_URL`, and `TRUST_PROXY_HOPS=1` to match the single trusted Nginx proxy in `deploy/nginx/yuvatha.conf`.

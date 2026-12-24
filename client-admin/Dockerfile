@@ -5,11 +5,17 @@ COPY package.json package-lock.json ./
 COPY server/package.json ./server/package.json
 COPY client-student/package.json ./client-student/package.json
 COPY client-admin/package.json ./client-admin/package.json
+COPY packages/shared/package.json ./packages/shared/package.json
+COPY packages/ui/package.json ./packages/ui/package.json
+COPY Frontend/package.json ./Frontend/package.json
 RUN npm ci --workspace=@yuvatha/client-admin --include-workspace-root=false
 COPY . .
 
 ARG VITE_API_URL=/api
 ARG VITE_CLIENT_STUDENT_URL=https://yuvatha.example.gov.in
+# Origin that serves /socket.io/. With the bundled nginx that is the admin site's own origin.
+ARG VITE_SOCKET_URL
+ENV VITE_SOCKET_URL=${VITE_SOCKET_URL}
 ENV VITE_API_URL=${VITE_API_URL}
 ENV VITE_CLIENT_STUDENT_URL=${VITE_CLIENT_STUDENT_URL}
 RUN npm run build --workspace=@yuvatha/client-admin

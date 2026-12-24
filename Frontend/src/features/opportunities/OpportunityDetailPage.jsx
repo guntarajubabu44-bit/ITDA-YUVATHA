@@ -1,11 +1,12 @@
 import { useEffect } from 'react'
 import { ArrowLeft, CalendarDays, Download, MapPin, Share2, Users } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Badge, Button, Card, EmptyState, ErrorState, Skeleton } from '../../components/ui'
 import { useAuthStore } from '../../app/store'
 import { fetchOpportunity } from './api'
+import PostedOpportunityDetail from './PostedOpportunityDetail'
 
 function formatDate(value, language) {
   if (!value) return null
@@ -29,6 +30,13 @@ function isSafeDocumentUrl(value) {
 }
 
 export default function OpportunityDetailPage() {
+  const [searchParams] = useSearchParams()
+  // Jobs, trainings, exams and events posted by offices have their own student view.
+  if (searchParams.get('source') === 'itda') return <PostedOpportunityDetail />
+  return <SchemeDetailPage />
+}
+
+function SchemeDetailPage() {
   const { id } = useParams()
   const { t, i18n } = useTranslation()
   const location = useLocation()

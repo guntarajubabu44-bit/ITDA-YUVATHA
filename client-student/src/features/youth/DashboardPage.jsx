@@ -1,19 +1,23 @@
+import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import {
-  ArrowRight,
-  Bell,
-  BriefcaseBusiness,
-  CalendarDays,
-  CircleUserRound,
-  Clock3,
-  FileCheck2,
-} from 'lucide-react'
+import { ArrowRight, CalendarDays, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Badge, Card, EmptyState, ErrorState, Skeleton } from '../../components/ui'
+import { Card, EmptyState, ErrorState, Skeleton } from '../../components/ui'
 import OpportunityCard from '../opportunities/OpportunityCard'
 import { fetchApplications, fetchYouthDashboard } from './api'
-import EligibilityChecker from './EligibilityChecker'
+import { fetchSchemes, fetchStudentProfile } from '../schemes/api'
+import SchemeCard from '../schemes/SchemeCard'
+import { getSchemeEligibility } from '../schemes/eligibility'
+import { DashboardHero } from './DashboardOverview'
+
+const summaryColors = {
+  applied: 'border-forest-200 bg-forest-50 text-forest-800',
+  under_review: 'border-teal-200 bg-teal-50 text-teal-800',
+  shortlisted: 'border-saffron-200 bg-saffron-50 text-saffron-900',
+  selected: 'border-green-200 bg-green-50 text-green-800',
+  rejected: 'border-danger/25 bg-danger/5 text-danger',
+}
 
 function DashboardLoading() {
   const { t } = useTranslation()
@@ -44,17 +48,29 @@ function formatDate(value, language) {
       }).format(date)
 }
 
-function applicationStatusVariant(status) {
-  if (['selected', 'shortlisted', 'state_approved'].includes(status)) return 'success'
-  if (['under_review', 'itda_verified'].includes(status)) return 'warning'
-  if (['rejected', 'state_rejected', 'itda_rejected'].includes(status)) return 'danger'
-  return 'outline'
-}
-
 export default function DashboardPage() {
   const { t, i18n } = useTranslation()
   const query = useQuery({ queryKey: ['youth', 'dashboard'], queryFn: fetchYouthDashboard })
-  const applicationsQuery = useQuery({ queryKey: ['youth', 'applications'], queryFn: fetchApplications })
+  const applicationsQuery = useQuery({
+    queryKey: ['youth', 'applications'],
+    queryFn: fetchApplications,
+  })
+  const schemesQuery = useQuery({
+    queryKey: ['schemes', 'dashboard'],
+    queryFn: fetchSchemes,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+  })
+  const profileQuery = useQuery({
+    queryKey: ['student', 'profile'],
+    queryFn: fetchStudentProfile,
+  })
+  const eligibleSchemes = useMemo(() => {
+    if (profileQuery.data?.profileCompletePercent !== 100) return []
+    return (schemesQuery.data || [])
+      .filter((scheme) => getSchemeEligibility(profileQuery.data, scheme).eligible)
+      .slice(0, 3)
+  }, [profileQuery.data, schemesQuery.data])
 
   if (query.isLoading) return <DashboardLoading />
   if (query.isError) {
@@ -69,21 +85,13 @@ export default function DashboardPage() {
 
   const dashboard = query.data
   const summaryKeys = ['applied', 'under_review', 'shortlisted', 'selected', 'rejected']
+  const actionNeededApplications = (applicationsQuery.data?.items || []).filter(
+    (application) => application.status === 'more_info_needed',
+  )
 
   return (
-    <div className="container-page space-y-7 py-8 sm:py-12">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">
-            {t('app.name')}
-          </p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
-            {t('youth.dashboardTitle')}
-          </h1>
-          <p className="mt-3 leading-7 text-muted">{t('youth.dashboardDescription')}</p>
-        </div>
-        {dashboard.isDemo && <Badge variant="warning">{t('data.sample')}</Badge>}
-      </header>
+    <div className="space-y-6 px-4 py-6 sm:px-6 lg:py-8">
+      <DashboardHero />
 
       {dashboard.isDemo && (
         <p className="rounded-2xl border border-saffron-200 bg-saffron-50 p-4 text-sm leading-6 text-saffron-800">
@@ -91,68 +99,42 @@ export default function DashboardPage() {
         </p>
       )}
 
-      <section
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-        aria-label={t('youth.quickLinks')}
-      >
-        <Link
-          to="/profile"
-          className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600"
+      {actionNeededApplications.length > 0 && (
+        <section
+          aria-labelledby="action-needed-title"
+          className="overflow-hidden rounded-2xl border border-saffron-300 bg-saffron-50 shadow-sm"
         >
-          <Card className="flex min-h-28 items-center gap-4 hover:border-forest-300">
-            <CircleUserRound className="h-7 w-7 text-forest-700" aria-hidden="true" />
-            <span className="font-bold text-ink">
-              {t('youth.editProfile')}
-              <ArrowRight className="ml-2 inline h-4 w-4" aria-hidden="true" />
+          <div className="flex items-start gap-3 p-4 sm:items-center sm:p-5">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-saffron-700 text-white">
+              <TriangleAlert className="h-5 w-5" aria-hidden="true" />
             </span>
-          </Card>
-        </Link>
-        <Link
-          to="/applications"
-          className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600"
-        >
-          <Card className="flex min-h-28 items-center gap-4 hover:border-forest-300">
-            <BriefcaseBusiness className="h-7 w-7 text-forest-700" aria-hidden="true" />
-            <span className="font-bold text-ink">
-              {t('youth.myApplications')}
-              <ArrowRight className="ml-2 inline h-4 w-4" aria-hidden="true" />
-            </span>
-          </Card>
-        </Link>
-        <Link
-          to="/certificates"
-          className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600"
-        >
-          <Card className="flex min-h-28 items-center gap-4 hover:border-forest-300">
-            <FileCheck2 className="h-7 w-7 text-forest-700" aria-hidden="true" />
-            <span className="font-bold text-ink">{t('certificates.navTitle')}<ArrowRight className="ml-2 inline h-4 w-4" aria-hidden="true" /></span>
-          </Card>
-        </Link>
-        <Link
-          to="/student/applications"
-          className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600"
-        >
-          <Card className="flex min-h-28 items-center gap-4 hover:border-forest-300">
-            <FileCheck2 className="h-7 w-7 text-forest-700" aria-hidden="true" />
-            <span className="font-bold text-ink">
-              {t('schemes.applicationsTitle')}
-              <ArrowRight className="ml-2 inline h-4 w-4" aria-hidden="true" />
-            </span>
-          </Card>
-        </Link>
-        <Link
-          to="/notifications"
-          className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600"
-        >
-          <Card className="flex min-h-28 items-center gap-4 hover:border-forest-300">
-            <Bell className="h-7 w-7 text-forest-700" aria-hidden="true" />
-            <span className="font-bold text-ink">
-              {t('youth.unreadNotifications')}{' '}
-              <Badge variant="warning">{dashboard.unreadNotifications}</Badge>
-            </span>
-          </Card>
-        </Link>
-      </section>
+            <div className="min-w-0 flex-1">
+              <h2 id="action-needed-title" className="font-extrabold text-saffron-900">
+                {t('youth.actionNeeded')}
+              </h2>
+              <p className="mt-1 text-sm leading-6 text-ink-700">
+                {t('youth.actionNeededBody', { count: actionNeededApplications.length })}
+              </p>
+              <ul className="mt-3 space-y-2">
+                {actionNeededApplications.map((application) => (
+                  <li key={application.id}>
+                    <Link
+                      to={`/applications/${encodeURIComponent(application.id)}`}
+                      className="inline-flex min-h-10 items-center gap-2 rounded-lg font-bold text-saffron-900 underline decoration-saffron-500 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-saffron-700"
+                    >
+                      {application.title ||
+                        application.scheme?.title ||
+                        application.opportunityTitle ||
+                        t('youth.myApplications')}
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="grid gap-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <Card>
@@ -202,8 +184,11 @@ export default function DashboardPage() {
           </p>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
             {summaryKeys.map((status) => (
-              <div key={status} className="rounded-2xl bg-slate-50 p-3 text-center">
-                <p className="text-2xl font-extrabold text-ink">
+              <div
+                key={status}
+                className={`rounded-2xl border p-3 text-center ${summaryColors[status]}`}
+              >
+                <p className="text-2xl font-extrabold">
                   {dashboard.applicationSummary[status] || 0}
                 </p>
                 <p className="mt-1 text-xs font-semibold leading-5 text-muted">
@@ -215,68 +200,56 @@ export default function DashboardPage() {
         </Card>
       </section>
 
-      <section aria-labelledby="application-tracking-title">
-        <Card>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <Clock3 className="h-5 w-5 text-forest-700" aria-hidden="true" />
-                <h2 id="application-tracking-title" className="text-xl font-bold text-ink">
-                  Application status &amp; tracking
-                </h2>
-              </div>
-              <p className="mt-1 text-sm text-muted">Check your latest application status and open its progress timeline.</p>
-            </div>
-            <Link to="/applications" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-bold text-forest-700 hover:bg-forest-50">
-              {t('youth.viewAll')}<ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
+      <section aria-labelledby="dashboard-schemes-title">
+        <div className="mb-4 flex items-end justify-between gap-3">
+          <div>
+            <h2 id="dashboard-schemes-title" className="text-2xl font-extrabold text-ink">
+              {t('schemes.title')}
+            </h2>
+            <p className="mt-1 text-sm leading-6 text-muted">{t('schemes.description')}</p>
           </div>
-
-          {applicationsQuery.isLoading ? (
-            <div className="mt-5 space-y-3" role="status" aria-label={t('styleguide.skeleton')}>
-              {[0, 1, 2].map((item) => <Skeleton key={item} className="h-20 rounded-2xl" />)}
-            </div>
-          ) : applicationsQuery.isError ? (
-            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-              <p>{applicationsQuery.error?.userMessage || t('errors.network')}</p>
-              <button type="button" className="mt-2 font-bold underline" onClick={() => applicationsQuery.refetch()}>
-                {t('styleguide.retry')}
-              </button>
-            </div>
-          ) : (applicationsQuery.data?.items || []).length ? (
-            <ul className="mt-4 divide-y divide-slate-100">
-              {applicationsQuery.data.items.slice(0, 5).map((application) => {
-                const status = String(application.status || 'applied')
-                const reference = application.applicationNo || application.id
-                return (
-                  <li key={application.id || reference} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant={applicationStatusVariant(status)}>
-                          {t(`youth.statuses.${status}`, { defaultValue: status.replaceAll('_', ' ') })}
-                        </Badge>
-                        {reference && <span className="text-xs text-muted">{t('youth.referenceNumber')}: {reference}</span>}
-                      </div>
-                      <p className="mt-2 truncate font-semibold text-ink">{application.title || application.scheme?.title || application.opportunityTitle || t('youth.myApplications')}</p>
-                      <p className="mt-1 text-xs text-muted">
-                        {t('youth.submittedOn', { date: formatDate(application.submittedAt || application.createdAt, i18n.language) })}
-                      </p>
-                    </div>
-                    <Link to={`/applications/${encodeURIComponent(application.id)}`} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-forest-200 px-4 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
-                      Track status<ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
-          ) : (
-            <div className="mt-4">
-              <EmptyState title={t('youth.noApplications')}>
-                <Link to="/opportunities" className="font-bold text-forest-800 underline">Browse opportunities</Link>
-              </EmptyState>
-            </div>
-          )}
-        </Card>
+          <Link
+            to="/schemes"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-bold text-forest-700 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600"
+          >
+            {t('schemes.viewAll')}
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+        {schemesQuery.isLoading || profileQuery.isLoading ? (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {[0, 1, 2].map((item) => (
+              <Skeleton key={item} className="h-64 rounded-3xl" />
+            ))}
+          </div>
+        ) : schemesQuery.isError ? (
+          <ErrorState title={t('errors.genericTitle')} onRetry={() => schemesQuery.refetch()}>
+            {schemesQuery.error?.userMessage || t('errors.network')}
+          </ErrorState>
+        ) : profileQuery.isError ? (
+          <ErrorState title={t('errors.genericTitle')} onRetry={() => profileQuery.refetch()}>
+            {profileQuery.error?.userMessage || t('errors.network')}
+          </ErrorState>
+        ) : profileQuery.data?.profileCompletePercent !== 100 ? (
+          <Card className="flex flex-col items-start gap-3 border-saffron-200 bg-saffron-50">
+            <p className="text-sm leading-6 text-ink">{t('schemes.completeProfilePrompt')}</p>
+            <Link
+              to="/profile"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-forest-600 px-4 text-sm font-bold text-white hover:bg-forest-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2"
+            >
+              {t('schemes.completeProfileLink')}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </Card>
+        ) : eligibleSchemes.length ? (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {eligibleSchemes.map((scheme) => (
+              <SchemeCard key={scheme.id} scheme={scheme} profile={profileQuery.data} />
+            ))}
+          </div>
+        ) : (
+          <EmptyState title={t('schemes.emptyTitle')}>{t('schemes.emptyBody')}</EmptyState>
+        )}
       </section>
 
       <section>
@@ -332,23 +305,7 @@ export default function DashboardPage() {
             <p className="mt-4 text-sm text-muted">{t('youth.noDeadlines')}</p>
           )}
         </Card>
-        <EligibilityChecker />
       </section>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Link
-          to="/saved"
-          className="inline-flex min-h-12 items-center justify-center rounded-xl border border-forest-200 px-4 font-semibold text-forest-800 hover:bg-forest-50"
-        >
-          {t('youth.savedOpportunities')}
-        </Link>
-        <Link
-          to="/resume"
-          className="inline-flex min-h-12 items-center justify-center rounded-xl border border-forest-200 px-4 font-semibold text-forest-800 hover:bg-forest-50"
-        >
-          {t('youth.resumeBuilder')}
-        </Link>
-      </div>
     </div>
   )
 }

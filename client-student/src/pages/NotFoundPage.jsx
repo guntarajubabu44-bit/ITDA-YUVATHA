@@ -6,7 +6,7 @@ import { Button } from '../components/ui'
 export default function NotFoundPage() {
   const { t } = useTranslation()
   return (
-    <main className="container-page flex min-h-[65vh] flex-col items-center justify-center py-16 text-center">
+    <div className="container-page flex min-h-[65vh] flex-col items-center justify-center py-16 text-center">
       <span className="grid h-16 w-16 place-items-center rounded-3xl bg-forest-100 text-forest-700">
         <Compass className="h-8 w-8" aria-hidden="true" />
       </span>
@@ -19,6 +19,6 @@ export default function NotFoundPage() {
           {t('errors.goHome')}
         </Button>
       </Link>
-    </main>
+    </div>
   )
 }

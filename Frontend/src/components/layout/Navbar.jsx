@@ -16,9 +16,6 @@ export default function Navbar() {
   const isStudent = ['student', 'youth'].includes(user?.role)
   const { logout, isLoggingOut } = useLogout()
   const [logoutError, setLogoutError] = useState('')
-  const adminPath = user?.role === 'state_admin'
-    ? '/super-admin/dashboard'
-    : isAdmin ? '/admin/dashboard' : '/admin/login'
   const { notifications, unreadCount, previewLoading, previewError } = useNotifications()
   const links = [
     { to: '/', label: t('nav.home') },
@@ -50,10 +47,9 @@ export default function Navbar() {
 
         <div className="hidden items-center gap-2 sm:flex">
           <LanguageToggle />
-          <Link to={adminPath} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
+          {isAdmin && <Link to="/admin/dashboard" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
             <ShieldCheck className="h-4 w-4" aria-hidden="true" />{t('nav.admin')}
-          </Link>
-          {!user && <Link to="/super-admin/login" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600"><ShieldCheck className="h-4 w-4" aria-hidden="true" />Super Admin</Link>}
+          </Link>}
           {user ? (
             <>
               {isStudent && <Link to="/student/settings" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
@@ -116,9 +112,9 @@ export default function Navbar() {
         <div className="border-t border-forest-100 bg-white px-4 pb-4 pt-2 sm:hidden">
           <nav aria-label={t('styleguide.navigation')} className="container-page grid gap-1">
             {links.map((link) => <NavLink key={link.to} to={link.to} end={link.to === '/'} className={navClass} onClick={closeMenu}>{link.label}</NavLink>)}
-            <NavLink to={adminPath} className={navClass} onClick={closeMenu}>
+            {isAdmin && <NavLink to="/admin/dashboard" className={navClass} onClick={closeMenu}>
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />{t('nav.admin')}
-            </NavLink>
+            </NavLink>}
             {user ? (
               <>
                 <NavLink to="/notifications" className={navClass} onClick={closeMenu}>{t('nav.notifications')} {unreadCount > 0 && <span className="ml-auto rounded-full bg-saffron-100 px-2 py-0.5 text-xs text-ink">{unreadCount > 99 ? '99+' : unreadCount}</span>}</NavLink>
@@ -132,7 +128,6 @@ export default function Navbar() {
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <Link to="/student/login" onClick={closeMenu} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-forest-200 px-4 text-sm font-semibold text-forest-800">{t('nav.login')}</Link>
                 <Link to="/register" onClick={closeMenu} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-forest-600 px-4 text-sm font-semibold text-white">{t('nav.register')}</Link>
-                <Link to="/super-admin/login" onClick={closeMenu} className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-xl border border-forest-200 px-4 text-sm font-semibold text-forest-800">Super Admin sign in</Link>
               </div>
             )}
           </nav>

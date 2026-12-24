@@ -32,13 +32,25 @@ function ChartCard({ title, children }) {
   )
 }
 
+function formatActivityDate(value, language) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat(language === 'te' ? 'te-IN' : 'en-IN', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date)
+}
+
 export default function AdminDashboardPage({ superAdmin = false }) {
   const { t, i18n } = useTranslation()
   const user = useAuthStore((state) => state.user)
+  const isItdaAdmin = user?.role === 'itda_admin'
   const query = useQuery({ queryKey: ['admin', 'overview', user?.id], queryFn: () => fetchAdminOverview(user) })
   const applicationsQuery = useQuery({
     queryKey: ['admin', 'recent-applications', user?.id],
-    queryFn: () => fetchAdminApplications(user, { page: 1, limit: 5 }),
+    queryFn: () => fetchAdminApplications(user, { page: 1, limit: 5, sort: 'updated' }),
+    refetchInterval: 60_000,
   })
 
   if (query.isLoading) {
@@ -47,12 +59,28 @@ export default function AdminDashboardPage({ superAdmin = false }) {
   if (query.isError) return <ErrorState title={t('errors.genericTitle')} onRetry={() => query.refetch()}>{query.error?.userMessage || t('errors.network')}</ErrorState>
 
   const overview = query.data
+  const applicationCounts = applicationsQuery.data?.summary?.byStatus || {}
   const metrics = [
     { key: 'registeredYouth', value: overview.kpis.registeredYouth, icon: UsersRound },
     { key: 'activeTrainings', value: overview.kpis.activeTrainings, icon: BriefcaseBusiness },
-    { key: 'applications', value: overview.kpis.applications, icon: Activity },
+    ...(!isItdaAdmin
+      ? [{ key: 'applications', value: overview.kpis.applications, icon: Activity }]
+      : []),
     { key: 'notificationsSent', value: overview.kpis.notificationsSent, icon: Bell },
   ]
+  const itdaMetrics = [
+    { key: 'total', value: applicationsQuery.data?.summary?.total },
+    { key: 'pending', value: applicationCounts.submitted },
+    { key: 'underReview', value: applicationCounts.under_itda_review },
+    { key: 'verified', value: applicationCounts.itda_verified },
+    {
+      key: 'rejected',
+      value: (applicationCounts.itda_rejected || 0) + (applicationCounts.state_rejected || 0),
+    },
+    { key: 'moreInfo', value: applicationCounts.more_info_needed },
+  ]
+  const adminBase = superAdmin ? '/super-admin' : '/admin'
+  const opportunityLink = superAdmin ? `${adminBase}/manage?type=job` : `${adminBase}/create`
 
   return (
     <div className="space-y-6">
@@ -64,11 +92,29 @@ export default function AdminDashboardPage({ superAdmin = false }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {overview.isDemo && <Badge variant="warning">{t('data.sample')}</Badge>}
-          <Link to="/admin/create"><Button size="sm"><FilePlus2 className="h-4 w-4" aria-hidden="true" />{t('admin.quickActions.create')}</Button></Link>
+          <Link to={opportunityLink}><Button size="sm"><FilePlus2 className="h-4 w-4" aria-hidden="true" />{t('admin.quickActions.create')}</Button></Link>
         </div>
       </header>
 
       {overview.isDemo && <p className="rounded-2xl border border-saffron-200 bg-saffron-50 p-4 text-sm leading-6 text-saffron-800">{t('data.sampleNotice')}</p>}
+
+      {isItdaAdmin && (
+        <section aria-label={t('admin.itdaDashboard.summaryLabel')} className="space-y-3">
+          <h2 className="text-lg font-bold text-ink">{t('admin.itdaDashboard.summaryTitle')}</h2>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {itdaMetrics.map(({ key, value }) => (
+              <Card key={key} className="min-h-24 border-l-4 border-l-forest-600">
+                <p className="text-sm font-semibold text-muted">
+                  {t(`admin.itdaDashboard.metrics.${key}`)}
+                </p>
+                <p className="mt-2 text-2xl font-extrabold text-ink">
+                  {value === undefined ? '—' : Number(value).toLocaleString()}
+                </p>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
 
       {superAdmin && (
         <section aria-labelledby="super-admin-settings-title" className="space-y-4">
@@ -94,30 +140,30 @@ export default function AdminDashboardPage({ superAdmin = false }) {
               </dl>
             </Card>
 
-            <SettingsCard id="user-role-settings" title="User & Role Settings" description="Create and activate ITDA administrator accounts; access is controlled by assigned roles." links={[
-              { label: 'Manage admin accounts', to: '/admin/users', ready: true },
+            <SettingsCard id="user-role-settings" title="User & Role Settings" description="Create and review Super Admin accounts. New accounts must set up two-factor authentication." links={[
+              { label: 'Manage Super Admin accounts', to: '/super-admin/admins', ready: true },
             ]} pending="Password reset and login permissions require backend support." />
 
             <SettingsCard id="dashboard-settings" title="Dashboard Settings" description="State, ITDA and student dashboards are available in this app." links={[
-              { label: 'State Admin dashboard', to: '/admin/dashboard', ready: true },
-              { label: 'ITDA Admin dashboard', to: '/admin/dashboard', ready: true },
+              { label: 'State reports', to: '/super-admin/reports', ready: true },
+              { label: 'ITDA reports', to: '/super-admin/reports', ready: true },
               { label: 'Student dashboard', to: '/student/login', ready: true },
             ]} pending="Global module enablement and visibility controls require a server setting." />
 
             <SettingsCard id="notification-settings" title="Notification Settings" description="Review and manage application notifications." links={[
-              { label: 'Notification management', to: '/admin/manage', ready: true },
+              { label: 'Notification management', to: '/super-admin/notifications', ready: true },
             ]} pending="Automatic scheme alerts, registration alerts and email/SMS gateways need backend integration." />
 
             <SettingsCard id="security-settings" title="Security Settings" description="Admin access events are available for review." links={[
-              { label: 'Admin access logs', to: '/admin/audit', ready: true },
+              { label: 'Admin access logs', to: '/super-admin/audit', ready: true },
             ]} pending="Two-factor authentication, password policy, login limits and session timeout require backend configuration." />
 
             <SettingsCard id="backup-settings" title="Backup & Data Settings" description="Export platform reports from the existing reports page." links={[
-              { label: 'Export reports', to: '/admin/reports', ready: true },
+              { label: 'Export reports', to: '/super-admin/reports', ready: true },
             ]} pending="Database backup, authorized restore and retention policies require server and database support." />
 
             <SettingsCard id="system-settings" title="System Settings" description={`Dashboard data connection is ${query.isError ? 'unavailable' : 'active'}.`} links={[
-              { label: 'System activity & logs', to: '/admin/audit', ready: true },
+              { label: 'System activity & logs', to: '/super-admin/audit', ready: true },
             ]} pending="Maintenance mode, API configuration and database status controls require backend operations support." />
           </div>
         </section>
@@ -133,19 +179,19 @@ export default function AdminDashboardPage({ superAdmin = false }) {
       </section>
 
       <section aria-label={t('admin.quickActions.title')} className="grid gap-3 sm:grid-cols-3">
-        <Link to="/admin/youth" className="group rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
+        <Link to={`${adminBase}/youth`} className="group rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
           <Card className="flex min-h-24 items-center justify-between gap-3 transition group-hover:-translate-y-0.5 group-hover:border-forest-300">
             <span className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-forest-50 text-forest-700"><UsersRound className="h-5 w-5" aria-hidden="true" /></span><span><span className="block font-bold text-ink">{t('admin.quickActions.youth')}</span><span className="mt-1 block text-xs text-muted">{t('admin.quickActions.youthDescription')}</span></span></span>
             <ArrowRight className="h-4 w-4 shrink-0 text-forest-700" aria-hidden="true" />
           </Card>
         </Link>
-        <Link to="/admin/applications" className="group rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
+        <Link to={`${adminBase}/applications`} className="group rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
           <Card className="flex min-h-24 items-center justify-between gap-3 transition group-hover:-translate-y-0.5 group-hover:border-forest-300">
             <span className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-saffron-100 text-saffron-700"><ClipboardList className="h-5 w-5" aria-hidden="true" /></span><span><span className="block font-bold text-ink">{t('admin.quickActions.applications')}</span><span className="mt-1 block text-xs text-muted">{t('admin.quickActions.applicationsDescription')}</span></span></span>
             <ArrowRight className="h-4 w-4 shrink-0 text-forest-700" aria-hidden="true" />
           </Card>
         </Link>
-        <Link to="/admin/manage" className="group rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
+        <Link to={`${adminBase}/manage`} className="group rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
           <Card className="flex min-h-24 items-center justify-between gap-3 transition group-hover:-translate-y-0.5 group-hover:border-forest-300">
             <span className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-slate-100 text-slate-700"><Bell className="h-5 w-5" aria-hidden="true" /></span><span><span className="block font-bold text-ink">{t('admin.quickActions.manage')}</span><span className="mt-1 block text-xs text-muted">{t('admin.quickActions.manageDescription')}</span></span></span>
             <ArrowRight className="h-4 w-4 shrink-0 text-forest-700" aria-hidden="true" />
@@ -155,17 +201,47 @@ export default function AdminDashboardPage({ superAdmin = false }) {
 
       <Card>
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-base font-bold text-ink">{t('admin.recentApplications')}</h2>
+          <h2 className="text-base font-bold text-ink">
+            {t(isItdaAdmin ? 'admin.itdaDashboard.recentActivity' : 'admin.recentApplications')}
+          </h2>
           <Link to="/admin/applications" className="min-h-11 inline-flex items-center text-sm font-bold text-forest-700">{t('notifications.viewAll')}</Link>
         </div>
         {applicationsQuery.isLoading ? <div className="space-y-2">{[0, 1, 2].map((item) => <Skeleton key={item} className="h-14" />)}</div> : applicationsQuery.isError ? <p role="alert" className="text-sm text-red-700">{applicationsQuery.error?.userMessage || t('errors.network')}</p> : (
           <div className="divide-y divide-slate-100">
             {(applicationsQuery.data?.items || []).map((application) => (
               <div key={application.id} className="grid min-h-14 gap-1 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                <div className="min-w-0"><p className="truncate text-sm font-bold text-ink">{application.youthName}</p><p className="truncate text-xs text-muted">{application.opportunityTitle}</p></div>
-                <Badge variant={application.status === 'selected' ? 'success' : application.status === 'rejected' ? 'danger' : 'outline'}>{t(`youth.statuses.${application.status}`, { defaultValue: application.status })}</Badge>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-ink">
+                    {application.youthName || application.student?.name || '—'}
+                  </p>
+                  <p className="truncate text-xs text-muted">
+                    {application.applicationNo || application.id} ·{' '}
+                    {application.opportunityTitle || application.scheme?.title || '—'}
+                  </p>
+                  {isItdaAdmin && (
+                    <p className="mt-1 text-xs text-muted">
+                      {formatActivityDate(application.updatedAt, i18n.language)}
+                    </p>
+                  )}
+                </div>
+                <Badge
+                  variant={
+                    ['itda_verified', 'state_approved'].includes(application.status)
+                      ? 'success'
+                      : ['itda_rejected', 'state_rejected'].includes(application.status)
+                        ? 'danger'
+                        : 'outline'
+                  }
+                >
+                  {t(`youth.statuses.${application.status}`, {
+                    defaultValue: application.status,
+                  })}
+                </Badge>
               </div>
             ))}
+            {isItdaAdmin && !applicationsQuery.data?.items?.length && (
+              <p className="py-6 text-sm text-muted">{t('admin.itdaDashboard.noActivity')}</p>
+            )}
           </div>
         )}
       </Card>

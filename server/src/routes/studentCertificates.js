@@ -102,7 +102,11 @@ router.post(
     if (!request.file) throw httpError(400, 'Choose a certificate file to upload.')
     await scanUploadedFile(request.file)
     const name = requiredText(request.body.name, 'Certificate name', 120)
-    const certificateNumber = requiredText(request.body.certificateNumber, 'Certificate number', 100)
+    const certificateNumber = requiredText(
+      request.body.certificateNumber,
+      'Certificate number',
+      100,
+    )
     const issuedAt = dateValue(request.body.issuedAt, 'Issue date', true)
     const expiresAt = dateValue(request.body.expiresAt, 'Expiry date')
     if (issuedAt > new Date()) throw httpError(400, 'Issue date cannot be in the future.')
@@ -118,7 +122,10 @@ router.post(
       (previous?.verificationStatus === 'approved' &&
         (!previous.expiresAt || new Date(previous.expiresAt) >= new Date()))
     ) {
-      throw httpError(409, 'A pending or valid approved certificate of this type is already on file.')
+      throw httpError(
+        409,
+        'A pending or valid approved certificate of this type is already on file.',
+      )
     }
 
     const stored = await uploadCertificateAsset(String(request.user._id), request.file)

@@ -68,7 +68,10 @@ router.get('/opportunities', async (request, response) => {
 
   if (typeof request.query.q === 'string' && request.query.q.trim()) {
     const expression = new RegExp(
-      request.query.q.trim().slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+      request.query.q
+        .trim()
+        .slice(0, 100)
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
       'i',
     )
     filter.$or = [{ title: expression }, { description: expression }, { department: expression }]

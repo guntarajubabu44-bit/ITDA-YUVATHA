@@ -62,10 +62,14 @@ describe('administrator sign-in', () => {
       { route: '/super-admin/login' },
     )
 
-    await user.type(screen.getByLabelText('Mobile number'), '9999990001')
+    await user.type(screen.getByLabelText('Mobile, email, or Login ID'), '9999990001')
     await user.type(screen.getByLabelText('Password'), 'Correct-Password-123')
     await user.click(screen.getByRole('button', { name: 'Continue to dashboard' }))
 
+    expect(api.post).toHaveBeenCalledWith('/admin-auth/login', {
+      identifier: '9999990001',
+      password: 'Correct-Password-123',
+    })
     expect(await screen.findByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument()
     await user.type(screen.getByLabelText('Authenticator code'), '123456')
     await user.click(screen.getByRole('button', { name: 'Enable two-factor sign-in' }))

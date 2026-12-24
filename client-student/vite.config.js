@@ -11,7 +11,13 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'offline.html'],
+      includeAssets: [
+        'favicon.svg',
+        'icons/icon.svg',
+        'icons/icon-192.png',
+        'icons/icon-512.png',
+        'offline.html',
+      ],
       manifest: {
         name: 'YUVATHA AP',
         short_name: 'YUVATHA',
@@ -23,7 +29,12 @@ export default defineConfig({
         start_url: '/',
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          {
+            src: '/icons/icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any maskable',
+          },
           { src: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
         ],
       },
@@ -49,29 +60,34 @@ export default defineConfig({
         ],
         runtimeCaching: [
           {
-            urlPattern: ({ request, url }) => request.mode === 'navigate' && url.origin === self.location.origin,
+            urlPattern: ({ request, url }) =>
+              request.mode === 'navigate' && url.origin === self.location.origin,
             handler: 'NetworkOnly',
             options: { precacheFallback: { fallbackURL: '/offline.html' } },
           },
           {
-            urlPattern: ({ request, url }) => (
-              request.method === 'GET'
-              && url.origin === self.location.origin
-              && !request.headers.has('authorization')
-              && /^\/api\/(?:opportunities(?:\/[^/]+)?|itdas(?:\/[^/]+)?|stats)$/.test(url.pathname)
-            ),
+            urlPattern: ({ request, url }) =>
+              request.method === 'GET' &&
+              url.origin === self.location.origin &&
+              !request.headers.has('authorization') &&
+              /^\/api\/(?:opportunities(?:\/[^/]+)?|itdas(?:\/[^/]+)?|stats)$/.test(url.pathname),
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'yuvatha-public-api-v1',
               cacheableResponse: { statuses: [200] },
               expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 },
-              plugins: [{
-                cacheKeyWillBeUsed: async ({ request }) => {
-                  const cacheUrl = new URL(request.url)
-                  cacheUrl.searchParams.set('__language', request.headers.get('Accept-Language') || 'te')
-                  return cacheUrl.href
+              plugins: [
+                {
+                  cacheKeyWillBeUsed: async ({ request }) => {
+                    const cacheUrl = new URL(request.url)
+                    cacheUrl.searchParams.set(
+                      '__language',
+                      request.headers.get('Accept-Language') || 'te',
+                    )
+                    return cacheUrl.href
+                  },
                 },
-              }],
+              ],
             },
           },
         ],
@@ -79,6 +95,9 @@ export default defineConfig({
     }),
   ],
   server: {
+    host: '0.0.0.0',
+    port: 5174,
+    strictPort: true,
     fs: {
       allow: [frontendRoot, sharedDataDirectory],
     },

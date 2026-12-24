@@ -9,15 +9,30 @@
   "workspaces": [
     "server",
     "client-student",
-    "client-admin"
+    "client-admin",
+    "packages/shared",
+    "packages/ui",
+    "Frontend"
   ],
   "scripts": {
-    "dev": "concurrently -k -n api,client -c green,blue \"npm run dev -w server\" \"npm --prefix Frontend run dev\"",
-    "build": "npm run build -w client-student && npm run build -w client-admin",
-    "test": "npm run test -w server && npm run test -w client-student && npm run test -w client-admin",
-    "lint": "eslint server/src server/jest server/jest.config.js client-student/src client-admin/src",
-    "format": "prettier --write server/src server/jest server/jest.config.js client-student/src client-admin/src README.md docs/security-checklist.md eslint.config.js .prettierrc.json",
-    "format:check": "prettier --check server/src server/jest server/jest.config.js client-student/src client-admin/src README.md docs/security-checklist.md eslint.config.js .prettierrc.json"
+    "dev": "concurrently -k -n api,admin,student,portal -c green,blue,magenta,yellow \"npm run dev -w server\" \"npm run dev -w client-admin -- --port 5175 --base /__admin/\" \"npm run dev -w client-student\" \"node scripts/dev-gateway.mjs\"",
+    "dev:separate": "concurrently -k -n api,admin,student -c green,blue,magenta \"npm run dev -w server\" \"npm run dev -w client-admin\" \"npm run dev -w client-student\"",
+    "build": "npm run typecheck && npm run build -w client-student && npm run build -w client-admin",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test -w server && npm run test -w @yuvatha/shared && npm run test -w @yuvatha/ui && npm run test -w client-student && npm run test -w client-admin && npm run test -w yuvatha-ap-frontend",
+    "test:e2e": "npm run test:e2e -w @yuvatha/ui && npm run test:e2e -w yuvatha-ap-frontend && npm run test:e2e -w client-student && npm run test:e2e -w client-admin",
+    "storybook": "npm run storybook -w @yuvatha/ui",
+    "build-storybook": "npm run build-storybook -w @yuvatha/ui",
+    "admin:reset-passwords": "npm --prefix server run admin:reset-passwords --",
+    "lint": "eslint server/src server/jest server/jest.config.js client-student/src client-admin/src Frontend/src packages/shared packages/ui",
+    "format": "prettier --write server/src server/jest server/jest.config.js client-student/src client-admin/src packages/shared packages/ui README.md docs/security-checklist.md scripts load lighthouserc.cjs bundle-budget.json server/scripts/generate-api-reference.js client-student/e2e client-admin/e2e client-student/playwright.visual.config.js eslint.config.js .prettierrc.json tsconfig.json package.json client-student/package.json client-admin/package.json server/package.json packages/shared/package.json packages/ui/package.json",
+    "format:check": "prettier --check server/src server/jest server/jest.config.js client-student/src client-admin/src packages/shared packages/ui README.md docs/security-checklist.md scripts load lighthouserc.cjs bundle-budget.json server/scripts/generate-api-reference.js client-student/e2e client-admin/e2e client-student/playwright.visual.config.js eslint.config.js .prettierrc.json tsconfig.json package.json client-student/package.json client-admin/package.json server/package.json packages/shared/package.json packages/ui/package.json",
+    "docs:api": "node server/scripts/generate-api-reference.js",
+    "docs:api:check": "node server/scripts/generate-api-reference.js --check",
+    "check:bundle": "node scripts/check-bundle-budget.mjs",
+    "test:visual": "npm run test:visual -w @yuvatha/client-student",
+    "test:e2e:roles": "npm run test:e2e:roles -w @yuvatha/client-admin",
+    "load:smoke": "k6 run -e PROFILE=smoke load/k6/yuvatha.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
@@ -26,7 +41,9 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
     "globals": "^16.5.0",
-    "prettier": "^3.6.2"
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
   }
 }

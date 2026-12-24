@@ -51,9 +51,10 @@ export function issueCsrfToken(request, response) {
 }
 
 export function issueAdminCsrfToken(request, response) {
-  const cookieName = config.clientStudentUrl === config.clientAdminUrl
-    ? 'yuvatha_csrf_student'
-    : 'yuvatha_csrf_admin'
+  const cookieName =
+    config.clientStudentUrl === config.clientAdminUrl
+      ? 'yuvatha_csrf_student'
+      : 'yuvatha_csrf_admin'
   return issueToken(request, response, cookieName)
 }
 

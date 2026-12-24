@@ -106,13 +106,50 @@ export async function fetchAdminApplications(user, params = {}) {
   return data
 }
 
+export async function fetchStateApplications(params = {}) {
+  const { data } = await api.get('/state/applications', { params })
+  return data
+}
+
+export async function fetchStateReviewFilters() {
+  const { data } = await api.get('/state/review-filters')
+  return data
+}
+
+export async function fetchStateReviewSummary(params = {}) {
+  const { data } = await api.get('/state/review-summary', { params })
+  return data
+}
+
+export async function fetchStateApplication(id) {
+  const { data } = await api.get(`/state/applications/${encodeURIComponent(id)}`)
+  return data.application
+}
+
+export async function fetchStateDocumentFile(documentId) {
+  const { data } = await api.get(`/state/documents/${encodeURIComponent(documentId)}/file`, {
+    responseType: 'blob',
+  })
+  return data
+}
+
+export async function decideStateApplication(id, values) {
+  const { data } = await api.patch(`/state/applications/${encodeURIComponent(id)}/decision`, values)
+  return data.application
+}
+
+export async function fetchAdminApplicationSchemes(user) {
+  const { data } = await api.get('/admin/applications/schemes', { params: scopedParams(user) })
+  return data
+}
+
 export async function updateAdminApplications(user, values) {
   const { data } = await api.patch('/admin/applications/bulk-status', values, { params: scopedParams(user) })
   return data
 }
 
 export async function fetchAdminReports(user, params = {}) {
-  const { data } = await api.get('/admin/reports', { params: scopedParams(user, params) })
+  const { data } = await api.get('/reports', { params: scopedParams(user, params) })
   return data
 }
 
@@ -156,22 +193,137 @@ export async function createAdminMandal(values) {
   return data
 }
 
-export async function fetchAdminUsers(user) {
-  const { data } = await api.get('/admin/users', { params: scopedParams(user) })
+export async function fetchAdminUsers(params = {}) {
+  const { data } = await api.get('/super/admins', { params })
+  return data
+}
+
+export async function fetchSuperAdminStates() {
+  const { data } = await api.get('/super/states')
+  return data
+}
+
+export async function fetchSuperAdminDistricts(params = {}) {
+  const { data } = await api.get('/super/districts', {
+    params: { ...params, isActive: true },
+  })
+  return data
+}
+
+export async function fetchSuperAdminItdas(params = {}) {
+  const { data } = await api.get('/super/itdas', {
+    params: { ...params, isActive: true },
+  })
+  return data
+}
+
+export async function fetchSuperAdminSetupStatus() {
+  const { data } = await api.get('/admin-auth/super-admin-setup-status')
+  return data
+}
+
+export async function registerInitialSuperAdmin(values) {
+  const { data } = await api.post('/admin-auth/super-admin-setup', values)
+  return data
+}
+
+export async function fetchSuperAdmins() {
+  const { data } = await api.get('/admin-auth/super-admins')
+  return data
+}
+
+export async function createSuperAdmin(values) {
+  const { data } = await api.post('/admin-auth/super-admins', values)
   return data
 }
 
 export async function createAdminUser(values) {
-  const { data } = await api.post('/admin/users', values)
+  const { data } = await api.post('/super/admins', values)
   return data
 }
 
 export async function updateAdminUser(id, values) {
-  const { data } = await api.patch(`/admin/users/${encodeURIComponent(id)}`, values)
+  const { data } = await api.patch(`/super/admins/${encodeURIComponent(id)}`, values)
+  return data
+}
+
+export async function updateAdminUserStatus(id, status) {
+  const { data } = await api.patch(`/super/admins/${encodeURIComponent(id)}/status`, { status })
+  return data
+}
+
+export async function resetAdminUserPassword(id, password) {
+  const { data } = await api.post(`/super/admins/${encodeURIComponent(id)}/reset-password`, {
+    password,
+  })
+  return data
+}
+
+export async function deleteAdminUser(id) {
+  const { data } = await api.delete(`/super/admins/${encodeURIComponent(id)}`)
+  return data
+}
+
+export async function fetchStateItdaAdmins() {
+  const { data } = await api.get('/admin/users')
   return data
 }
 
 export async function fetchAdminAuditLogs(user, params = {}) {
-  const { data } = await api.get('/admin/audit-logs', { params: scopedParams(user, params) })
+  const { data } = await api.get('/super/audit-logs', { params })
+  return data
+}
+
+// ---- ITDA review (one application at a time) --------------------------------------
+
+export async function fetchItdaApplication(id) {
+  const { data } = await api.get(`/itda/applications/${encodeURIComponent(id)}`)
+  const application = data.application || data
+  const student = application.studentId || application.student || {}
+  return {
+    id: String(application._id || application.id),
+    applicationNo: application.applicationNo,
+    status: application.status,
+    submittedAt: application.createdAt || application.submittedAt,
+    scheme: {
+      title: application.schemeId?.title || application.scheme?.title || '',
+      requiredDocuments: application.schemeId?.requiredDocuments || application.scheme?.requiredDocuments || [],
+    },
+    student: {
+      name: student.fullName || student.name || '',
+      mobile: student.mobile || '',
+      email: student.email || '',
+      gender: student.gender || '',
+      age: student.age ?? null,
+      mandal: application.studentProfile?.mandal?.name || student.mandal || '',
+      village: application.studentProfile?.village?.name || student.village || '',
+    },
+    documents: (application.documents || []).map((document) => ({
+      id: String(document._id || document.id),
+      type: document.type,
+      verifiedStatus: document.verifiedStatus || 'pending',
+      remark: document.remark || '',
+    })),
+    history: (application.statusHistory || []).map((entry) => ({
+      status: entry.status,
+      at: entry.at,
+      remark: entry.remark || '',
+      byName: entry.by?.fullName || entry.by?.name || '',
+      byRole: entry.by?.role || '',
+    })),
+    isDemo: application.isDemo === true,
+  }
+}
+
+export async function fetchItdaDocumentFile(documentId) {
+  const { data } = await api.get(`/itda/documents/${encodeURIComponent(documentId)}/file`, { responseType: 'blob' })
+  return data
+}
+
+export async function verifyItdaDocument(documentId, { status, remark }) {
+  const { data } = await api.patch(`/itda/documents/${encodeURIComponent(documentId)}/verify`, {
+    status,
+    ...(remark ? { remark } : {}),
+  })
   return data
 }

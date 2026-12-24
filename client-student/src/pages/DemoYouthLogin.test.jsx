@@ -10,6 +10,9 @@ import AuthPage from './AuthPage'
 
 vi.mock('../services/axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 vi.mock('../services/runtimeConfig', () => ({ USE_MOCK_API: true }))
+vi.mock('../features/notifications/NotificationsProvider', () => ({
+  useNotifications: () => ({ notifications: [], previewLoading: false, unreadCount: 0 }),
+}))
 
 describe('demo student dashboard access', () => {
   beforeEach(() => {
@@ -53,7 +56,9 @@ describe('demo student dashboard access', () => {
 
     await user.click(screen.getByRole('button', { name: 'Open student demo dashboard' }))
 
-    expect(await screen.findByRole('heading', { name: 'My dashboard' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Welcome to YUVATHA AP' }),
+    ).toBeInTheDocument()
     expect(screen.getByText('Profile completeness')).toBeInTheDocument()
     expect(api.post).toHaveBeenCalledWith('/auth/demo-youth')
     expect(api.get).toHaveBeenCalledWith('/youth/dashboard')

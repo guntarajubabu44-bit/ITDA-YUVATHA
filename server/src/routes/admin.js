@@ -1,5 +1,4 @@
 import { Router } from 'express'
-import mongoose from 'mongoose'
 import User from '../models/User.js'
 import Training from '../models/Training.js'
 import Notification from '../models/Notification.js'
@@ -9,7 +8,7 @@ import Panchayat from '../models/Panchayat.js'
 import GramPanchayat from '../models/GramPanchayat.js'
 import Village from '../models/Village.js'
 import { itdas } from '../data/itdas.js'
-import { authenticateStudent, authorizeRoles } from '../middleware/authenticate.js'
+import { authorizeRoles } from '../middleware/authenticate.js'
 import {
   buildYouthTargetFilter,
   findLocationByIdOrCode,
@@ -18,6 +17,7 @@ import {
 } from '../services/locations.js'
 import { importLocationRows, parseCsv } from '../services/locationImport.js'
 import { csvUpload, validateCsvFile } from '../middleware/upload.js'
+import { publishNotificationCreated } from '../realtime/index.js'
 
 const router = Router()
 const administrators = [authorizeRoles('itda_admin', 'state_admin', 'super_admin')]
@@ -109,7 +109,7 @@ async function resolveGramPanchayat(gpId, itdaId) {
   return gramPanchayat
 }
 
-async function normalizeAdminTarget(request, rawTarget) {
+export async function normalizeAdminTarget(request, rawTarget) {
   const target = await normalizeYouthTarget(rawTarget, {
     role: request.user.role,
     itdaId: request.user.itdaId,
@@ -314,23 +314,18 @@ router.patch('/admin/locations/villages/:id', ...administrators, async (request,
   )
 })
 
-function publicNotification(notification) {
-  return {
-    id: String(notification._id),
-    title: notification.title,
-    message: notification.message,
-    trainingId: notification.trainingId ? String(notification.trainingId) : null,
-    createdAt: notification.createdAt,
-    isRead: notification.isRead,
-    readAt: notification.readAt || null,
-  }
-}
-
-async function createNotifications({ app, target, title, message, createdBy, trainingId = null }) {
+export async function createNotifications({
+  app,
+  target,
+  title,
+  message,
+  createdBy,
+  trainingId = null,
+  type = 'general',
+}) {
   const filter = buildYouthTargetFilter(target)
   let afterId = null
   let total = 0
-  const io = app.get('io')
   while (true) {
     const batchFilter = afterId ? { ...filter, _id: { $gt: afterId } } : filter
     const recipients = await User.find(batchFilter).select('_id').sort({ _id: 1 }).limit(500).lean()
@@ -343,20 +338,14 @@ async function createNotifications({ app, target, title, message, createdBy, tra
         title,
         message,
         trainingId,
+        type,
         target,
         createdBy,
         createdAt: now,
         updatedAt: now,
       })),
     )
-    if (io) {
-      for (const notification of created) {
-        io.to(`user:${notification.recipientId}`).emit(
-          'notification:new',
-          publicNotification(notification),
-        )
-      }
-    }
+    for (const notification of created) publishNotificationCreated({ app }, notification)
     total += created.length
     afterId = recipients[recipients.length - 1]._id
   }
@@ -434,7 +423,12 @@ router.post('/admin/trainings', ...administrators, async (request, response) => 
     message: description || title,
     createdBy: request.user._id,
     trainingId: training._id,
+    type: 'training',
   })
+  await Training.updateOne(
+    { _id: training._id },
+    { $set: { publishedAt: new Date(), recipientCount: notificationCount } },
+  )
   return response.status(201).json({
     id: String(training._id),
     title: training.title,
@@ -499,37 +493,5 @@ router.get('/admin/trainings', ...administrators, async (request, response) => {
     isDemo: false,
   })
 })
-
-router.get(
-  '/notifications',
-  authenticateStudent,
-  authorizeRoles('student', 'youth'),
-  async (request, response) => {
-    const limit = Math.min(100, Math.max(1, Number(request.query.limit) || 30))
-    const notifications = await Notification.find({ recipientId: request.user._id })
-      .sort({ createdAt: -1 })
-      .limit(limit)
-      .lean()
-    return response.json({ items: notifications.map(publicNotification), isDemo: false })
-  },
-)
-
-router.patch(
-  '/notifications/:id/read',
-  authenticateStudent,
-  authorizeRoles('student', 'youth'),
-  async (request, response) => {
-    if (!mongoose.isValidObjectId(request.params.id)) {
-      return response.status(400).json({ message: 'Provide a valid notification identifier.' })
-    }
-    const notification = await Notification.findOneAndUpdate(
-      { _id: request.params.id, recipientId: request.user._id },
-      { $set: { readAt: new Date() } },
-      { new: true },
-    )
-    if (!notification) return response.status(404).json({ message: 'Notification not found.' })
-    return response.json(publicNotification(notification))
-  },
-)
 
 export default router

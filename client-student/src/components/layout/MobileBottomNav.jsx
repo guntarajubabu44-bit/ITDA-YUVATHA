@@ -25,9 +25,6 @@ export default function MobileBottomNav() {
             key={key}
             to={to}
             end={end}
-            aria-label={
-              key === 'notifications' ? t('nav.unread', { count: unreadCount }) : undefined
-            }
             className={({ isActive }) =>
               `flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 ${isActive ? 'text-forest-700' : 'text-muted'}`
             }
@@ -39,15 +36,19 @@ export default function MobileBottomNav() {
                 >
                   <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                   {key === 'notifications' && unreadCount > 0 && (
+                    // The digit is generated content, so the visible text stays "Notifications"
+                    // and matches the start of the accessible name (WCAG 2.5.3 Label in Name).
                     <span
                       aria-hidden="true"
-                      className="absolute -right-0.5 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-saffron-400 px-1 text-[9px] font-bold text-ink"
-                    >
-                      {unreadCount > 99 ? '99+' : unreadCount}
-                    </span>
+                      data-count={unreadCount > 99 ? '99+' : unreadCount}
+                      className="absolute -right-0.5 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-saffron-400 px-1 text-[9px] font-bold text-ink before:content-[attr(data-count)]"
+                    />
                   )}
                 </span>
                 <span>{t(`nav.${key}`)}</span>
+                {key === 'notifications' && unreadCount > 0 && (
+                  <span className="sr-only">, {t('nav.unread', { count: unreadCount })}</span>
+                )}
               </>
             )}
           </NavLink>

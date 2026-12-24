@@ -21,7 +21,8 @@
     "menu": "Open navigation menu",
     "closeMenu": "Close navigation menu",
     "account": "Your account",
-    "unread": "{{count}} unread notifications"
+    "unread": "{{count}} unread notifications",
+    "signOut": "Sign out"
   },
   "notifications": {
     "title": "My notifications",
@@ -110,6 +111,10 @@
     "backToPortal": "Youth portal",
     "signOut": "Sign out",
     "navigation": "Admin navigation",
+    "superNavigation": "Super Admin navigation",
+    "itdaNavigation": "ITDA Admin navigation",
+    "collapseNavigation": "Collapse sidebar",
+    "expandNavigation": "Expand sidebar",
     "navigationItems": {
       "overview": "Overview",
       "youth": "Youth",
@@ -117,12 +122,14 @@
       "manage": "Trainings & notices",
       "applications": "Applications",
       "reports": "Reports",
+      "certificates": "Certificates",
       "locations": "Location data",
       "masters": "ITDA & mandals",
       "users": "Admin users",
       "audit": "Audit log"
     },
     "roles": {
+      "super_admin": "Super administrator",
       "state_admin": "State administrator",
       "itda_admin": "ITDA administrator"
     },
@@ -514,7 +521,9 @@
     "genericBody": "Please refresh the page or try again shortly.",
     "network": "We couldn't reach the service. Check your connection and try again.",
     "sessionExpired": "Your session has expired. Please sign in again.",
-    "accessDenied": "You don't have permission to view this page."
+    "accessDenied": "You don't have permission to view this page.",
+    "fileTooLarge": "This file is too large. Choose a smaller file (see the size limit shown with the upload) and try again.",
+    "tooManyRequests": "Too many attempts. Please wait a few minutes and try again."
   },
   "auth": {
     "loginTitle": "Sign in to YUVATHA AP",
@@ -940,6 +949,48 @@
       "rejected": "Rejected"
     }
   },
+  "itdaCalls": {
+    "eyebrow": "ITDA Administration",
+    "title": "Call routing",
+    "description": "Set your availability for student calls and review recent ITDA call routes.",
+    "availability": "Staff availability",
+    "notConfigured": "Call routing is inactive until Exotel credentials and routing settings are configured.",
+    "youAvailable": "You are available to receive calls.",
+    "youUnavailable": "You are not currently receiving routed calls.",
+    "goAvailable": "Set available",
+    "goUnavailable": "Set unavailable",
+    "loading": "Loading call information…",
+    "onCall": "On a call",
+    "available": "Available",
+    "unavailable": "Unavailable",
+    "recentCalls": "Recent calls",
+    "empty": "No calls have been routed to this ITDA yet.",
+    "direction": "Direction",
+    "caller": "Caller",
+    "destination": "Destination",
+    "route": "Routed to",
+    "status": "Status",
+    "staff": "Staff member",
+    "time": "Time",
+    "directions": {
+      "inbound": "Incoming",
+      "outbound": "Outgoing"
+    },
+    "routes": {
+      "staff": "ITDA staff",
+      "backup": "Backup number",
+      "outbound": "Student"
+    },
+    "statuses": {
+      "routing": "Routing",
+      "queued": "Queued",
+      "in-progress": "In progress",
+      "completed": "Completed",
+      "failed": "Failed",
+      "busy": "Busy",
+      "no-answer": "No answer"
+    }
+  },
   "support": {
     "title": "Help & support",
     "description": "Find answers to common questions or send a message to our support team.",
@@ -966,6 +1017,38 @@
       "opportunitiesAnswer": "Browse the opportunities page and filter by ITDA, category, qualification, or learning mode.",
       "apply": "How do I apply?",
       "applyAnswer": "Open an opportunity to review its eligibility and instructions. Sign-in and application flows are coming in a later phase."
+    }
+  },
+  "realtime": {
+    "connected": "Live",
+    "connecting": "Connecting",
+    "reconnecting": "Reconnecting",
+    "offline": "Offline",
+    "applicationCreated": "New application {{applicationNo}} received.",
+    "studentRegistered": "A new student has registered.",
+    "reportReady": "Your {{format}} report is ready."
+  },
+  "workspace": {
+    "reviewDesk": "Review desk",
+    "decisionBoard": "Decision board",
+    "commandCenter": "Command center",
+    "schemes": "ITDA schemes",
+    "schemeApprovals": "Scheme approvals",
+    "commandPalette": "Command palette",
+    "darkMode": "Dark mode",
+    "lightMode": "Switch to light mode",
+    "sessionTitle": "Your session is about to end",
+    "sessionBody": "For security you will be signed out in {{time}} because there has been no activity. Choose “Stay signed in” to keep working.",
+    "sessionStay": "Stay signed in",
+    "sessionSignOut": "Sign out now",
+    "timedOut": "You were signed out after a period of inactivity. Sign in again to continue.",
+    "commands": {
+      "goTo": "Go to {{page}}",
+      "readyToForward": "Review desk: applications ready to forward",
+      "newSubmissions": "Review desk: new submissions",
+      "awaitingDecision": "Decision board: awaiting decision",
+      "newScheme": "Draft a new scheme",
+      "auditStream": "Watch the audit stream"
     }
   }
 }

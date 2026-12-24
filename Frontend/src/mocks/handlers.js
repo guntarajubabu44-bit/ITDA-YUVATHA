@@ -28,14 +28,50 @@ let demoAdminOpportunities = mockOpportunities.map((item, index) => ({
   isDemo: true,
 }))
 let demoItdas = mockItdas.map((item) => ({ ...item, active: true }))
+let demoOpportunityApplications = []
 let demoAdminUsersState = demoAdminUsers.map((item) => ({ ...item }))
-let demoAdminApplicationsState = demoAdminApplications.map((item) => ({ ...item }))
+const demoSuperAdminStates = [{ _id: 'demo-andhra-pradesh', code: 'AP', name: 'Andhra Pradesh', active: true }]
+let demoAdminApplicationsState = demoAdminApplications.map((item, index) => ({
+  ...item,
+  // Spread demo deadlines so the queue shows every countdown colour.
+  decisionClockAt: new Date(Date.now() - ((index * 47) % 330) * 60_000).toISOString(),
+}))
+const DEMO_SLA_HOURS = 5
+const demoReviewedStatuses = ['itda_verified', 'state_approved', 'state_rejected']
+const demoApplicationDocuments = new Map(demoAdminApplications.map((item, index) => [item.id, [
+  { id: `${item.id}-aadhaar`, type: 'Aadhaar card', verifiedStatus: demoReviewedStatuses.includes(item.status) || index % 3 === 0 ? 'verified' : 'pending', remark: '' },
+  { id: `${item.id}-caste`, type: 'Caste certificate', verifiedStatus: demoReviewedStatuses.includes(item.status) ? 'verified' : 'pending', remark: '' },
+]]))
+
+function demoQueueRecord(item, language) {
+  const documents = demoApplicationDocuments.get(item.id) || []
+  const pending = ['submitted', 'under_itda_review'].includes(item.status)
+  return {
+    ...item,
+    itdaName: localize(item.itdaName, language),
+    mandalName: localize(item.mandalName, language),
+    opportunityTitle: localize(demoAdminOpportunities.find((opportunity) => opportunity.id === item.opportunityId)?.title || item.opportunityTitle, language),
+    decisionDueAt: pending ? new Date(new Date(item.decisionClockAt).getTime() + DEMO_SLA_HOURS * 3_600_000).toISOString() : null,
+    documentCount: documents.length,
+    verifiedDocumentCount: documents.filter((document) => document.verifiedStatus === 'verified').length,
+  }
+}
+
+// A small picture standing in for an uploaded document in demo mode.
+function demoDocumentSvg(document) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" rx="24" fill="#eef7f1"/><rect x="24" y="24" width="552" height="352" rx="16" fill="#fff" stroke="#b9dfc6" stroke-width="2"/><text x="300" y="170" font-family="sans-serif" font-size="30" font-weight="700" text-anchor="middle" fill="#125738">${document.type}</text><text x="300" y="220" font-family="sans-serif" font-size="18" text-anchor="middle" fill="#66736b">Sample document (demo data)</text></svg>`
+}
 let demoAuditLogsState = [...demoAuditLogs]
 const demoOtpChallenges = new Map()
+const demoRegisteredAccounts = new Map()
+const demoRegisteredProfiles = new Map()
+const demoSuperAdminAccounts = []
+let demoInitialSuperAdminSetupComplete = false
+let activeDemoUser = null
 let demoOtpCounter = 0
-const createDemoOtpChallenge = (user) => {
+const createDemoOtpChallenge = (user, purpose = 'login') => {
   const challengeId = `demo-otp-${++demoOtpCounter}`
-  demoOtpChallenges.set(challengeId, user)
+  demoOtpChallenges.set(challengeId, { user, purpose })
   return { challengeId, expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(), testOtp: '123456' }
 }
 function getDemoStudentAccount(identifier) {
@@ -45,14 +81,24 @@ function getDemoStudentAccount(identifier) {
   const isMobile = /^[6-9]\d{9}$/.test(nationalNumber)
   const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
   if (!isMobile && !isEmail) return null
+  const registeredAccount = demoRegisteredAccounts.get(
+    isMobile ? `mobile:${nationalNumber}` : `email:${value.toLowerCase()}`,
+  )
+  if (registeredAccount) return { ...registeredAccount }
   return {
     id: demoYouthProfile.id,
     name: demoYouthProfile.fullName,
     role: 'youth',
     email: isEmail ? value : demoYouthProfile.email,
     mobile: isMobile ? nationalNumber : demoYouthProfile.mobile,
+    profileComplete: true,
     isDemo: true,
   }
+}
+function getActiveDemoProfile() {
+  return activeDemoUser?.isRegistered
+    ? demoRegisteredProfiles.get(activeDemoUser.id)
+    : demoYouthProfile
 }
 let demoNotifications = mockOpportunities.slice(0, 7).map((opportunity, index) => {
   const itda = mockItdas.find((entry) => entry.id === opportunity.itdaId)
@@ -164,6 +210,51 @@ function auditAdminAction(action, target, itdaId = null) {
   }, ...demoAuditLogsState]
 }
 
+function demoVisibleOpportunities() {
+  return demoAdminOpportunities.filter((item) => ['training', 'job', 'exam', 'skill', 'apprenticeship', 'job_fair'].includes(item.type)
+    && ['published', 'closed'].includes(item.status)
+    && getEligibility(getActiveDemoProfile(), { ...item, status: 'open' }).eligible)
+}
+
+function demoStudentOpportunity(item, language, { detail = false } = {}) {
+  const application = demoOpportunityApplications.find((entry) => entry.opportunityId === item.id && entry.status !== 'withdrawn')
+  const deadline = item.deadline ? new Date(item.deadline) : null
+  const open = item.status !== 'closed' && (!deadline || deadline.getTime() >= Date.now())
+  const record = {
+    id: item.id,
+    source: 'itda',
+    title: localize(item.title, language),
+    summary: localize(item.summary || item.description, language),
+    type: item.type,
+    status: !open ? 'closed' : deadline && deadline.getTime() - Date.now() <= 7 * 86_400_000 ? 'closing' : 'open',
+    deadline: item.deadline || null,
+    startDate: item.startDate || null,
+    endDate: item.endDate || null,
+    seats: item.seats ?? null,
+    itdaId: item.itdaId || '',
+    itdaName: item.itdaId ? adminItdaName(item.itdaId, language) : '',
+    publishedAt: item.createdAt || item.startDate || null,
+    canApply: open,
+    application: application ? { id: application.id, status: application.status, appliedAt: application.appliedAt, updatedAt: application.appliedAt } : null,
+    isDemo: true,
+  }
+  if (!detail) return record
+  return {
+    ...record,
+    description: localize(item.description, language),
+    eligibility: {
+      ageMin: item.ageMin ?? null,
+      ageMax: item.ageMax ?? null,
+      qualifications: item.qualification && item.qualification !== 'any' ? [item.qualification] : [],
+      interests: [],
+      gender: '',
+      itdas: item.itdaId ? [{ id: item.itdaId, name: adminItdaName(item.itdaId, language) }] : [],
+      limitedToSelectedAreas: false,
+    },
+    attachment: { name: 'notice.txt', size: 64, contentType: 'text/plain' },
+  }
+}
+
 function localizeAdminOpportunity(opportunity, language) {
   return {
     ...opportunity,
@@ -190,6 +281,26 @@ function localizeItda(itda, language) {
     districtCode: itda.districtCode || null,
     isActive: itda.isActive ?? true,
     isDemo: itda.isDemo,
+  }
+}
+
+// Shape a mock opportunity like the real /api/schemes response, with plain-text (not {en, te}) fields.
+function toDemoScheme(opportunity, language) {
+  const itdaName = opportunity.itdaName || demoItdas.find((item) => item.id === opportunity.itdaId)?.name
+  return {
+    id: opportunity.id,
+    title: localize(opportunity.title, language),
+    description: localize(opportunity.description || opportunity.summary || '', language),
+    startDate: opportunity.startDate || opportunity.createdAt,
+    endDate: opportunity.endDate || opportunity.deadline,
+    eligibility: {
+      ageRange: { min: opportunity.ageMin, max: opportunity.ageMax },
+      education: opportunity.qualification && opportunity.qualification !== 'any' ? [opportunity.qualification] : [],
+      districts: [],
+      itdas: itdaName ? [{ id: opportunity.itdaId, code: opportunity.itdaId, name: localize(itdaName, language) }] : [],
+    },
+    requiredDocuments: opportunity.requiredDocuments || [],
+    isDemo: true,
   }
 }
 
@@ -513,27 +624,115 @@ export const handlers = [
   }),
   http.get('*/api/admin/applications', ({ request }) => {
     const url = new URL(request.url)
-    const filtered = adminScopeFilter(demoAdminApplicationsState, url)
+    const scoped = adminScopeFilter(demoAdminApplicationsState, url)
       .filter((item) => !url.searchParams.get('opportunityId') || item.opportunityId === url.searchParams.get('opportunityId'))
-      .map((item) => ({
-        ...item,
-        opportunityTitle: localize(demoAdminOpportunities.find((opportunity) => opportunity.id === item.opportunityId)?.title || item.opportunityTitle, languageFrom(request)),
-      }))
-    return HttpResponse.json({ ...paginateAdmin(filtered, url), isDemo: true })
+    const statuses = (url.searchParams.get('status') || '').split(',').filter(Boolean)
+    const filtered = scoped
+      .filter((item) => !statuses.length || statuses.includes(item.status))
+      .sort((first, second) => url.searchParams.get('sort') === 'oldest'
+        ? new Date(first.decisionClockAt) - new Date(second.decisionClockAt)
+        : new Date(second.submittedAt) - new Date(first.submittedAt))
+      .map((item) => demoQueueRecord(item, languageFrom(request)))
+    const byStatus = scoped.reduce((counts, item) => ({ ...counts, [item.status]: (counts[item.status] || 0) + 1 }), {})
+    return HttpResponse.json({
+      ...paginateAdmin(filtered, url),
+      summary: {
+        byStatus,
+        needsAction: (byStatus.submitted || 0) + (byStatus.under_itda_review || 0),
+        waitingForStudent: byStatus.more_info_needed || 0,
+        forwarded: byStatus.itda_verified || 0,
+        total: scoped.length,
+      },
+      slaHours: DEMO_SLA_HOURS,
+      isDemo: true,
+    })
+  }),
+  http.get('*/api/itda/applications/:id', ({ params, request }) => {
+    const item = demoAdminApplicationsState.find((entry) => entry.id === params.id)
+    if (!item) return HttpResponse.json({ message: 'Application not found.' }, { status: 404 })
+    const language = languageFrom(request)
+    const record = demoQueueRecord(item, language)
+    const youth = demoAdminYouth.find((entry) => entry.id === item.youthId) || {}
+    return HttpResponse.json({
+      application: {
+        _id: item.id,
+        applicationNo: item.id,
+        status: item.status,
+        createdAt: item.submittedAt,
+        schemeId: { title: record.opportunityTitle, requiredDocuments: ['Aadhaar card', 'Caste certificate'] },
+        studentId: { fullName: item.youthName, mobile: youth.mobile || '98XXXXXX21', gender: youth.gender || '', age: youth.age ?? null, mandal: record.mandalName, village: localize(youth.villageName, language) || '' },
+        documents: (demoApplicationDocuments.get(item.id) || []).map((document) => ({ ...document, _id: document.id })),
+        statusHistory: [
+          { status: 'submitted', at: item.submittedAt, by: { fullName: item.youthName, role: 'student' } },
+          ...(item.status !== 'submitted' ? [{ status: item.status, at: item.statusUpdatedAt || item.submittedAt, remark: item.remarks || '', by: { fullName: 'ITDA Admin', role: 'itda_admin' } }] : []),
+        ],
+        isDemo: true,
+      },
+    })
+  }),
+  http.get('*/api/itda/documents/:docId/file', ({ params }) => {
+    const document = [...demoApplicationDocuments.values()].flat().find((entry) => entry.id === params.docId)
+    if (!document) return HttpResponse.json({ message: 'Document not found.' }, { status: 404 })
+    return new HttpResponse(demoDocumentSvg(document), { headers: { 'Content-Type': 'image/svg+xml' } })
+  }),
+  http.patch('*/api/itda/documents/:docId/verify', async ({ params, request }) => {
+    const values = await request.json()
+    if (!['verified', 'rejected'].includes(values.status)) return HttpResponse.json({ message: 'Document status must be verified or rejected.' }, { status: 400 })
+    if (values.status === 'rejected' && !values.remark?.trim()) return HttpResponse.json({ message: 'A remark is required for this decision.' }, { status: 400 })
+    const entry = [...demoApplicationDocuments.entries()].find(([, documents]) => documents.some((document) => document.id === params.docId))
+    if (!entry) return HttpResponse.json({ message: 'Document not found.' }, { status: 404 })
+    const [applicationId, documents] = entry
+    const application = demoAdminApplicationsState.find((item) => item.id === applicationId)
+    if (!['submitted', 'under_itda_review'].includes(application?.status)) return HttpResponse.json({ message: 'Document not found.' }, { status: 404 })
+    const document = documents.find((item) => item.id === params.docId)
+    if (document.verifiedStatus === 'verified') return HttpResponse.json({ message: 'This document has already been verified.' }, { status: 409 })
+    document.verifiedStatus = values.status
+    document.remark = values.remark || ''
+    if (application.status === 'submitted') application.status = 'under_itda_review'
+    return HttpResponse.json({ document: { id: document.id, applicationId, type: document.type, verifiedStatus: document.verifiedStatus, remark: document.remark } })
+  }),
+  http.get('*/api/admin/applications/schemes', ({ request }) => {
+    const url = new URL(request.url)
+    const ids = new Set(adminScopeFilter(demoAdminApplicationsState, url).map((item) => item.opportunityId))
+    const items = mockOpportunities
+      .filter((item) => ids.has(item.id))
+      .map((item) => ({ id: item.id, title: localize(item.title, languageFrom(request)), status: 'active' }))
+    return HttpResponse.json({ items, isDemo: true })
   }),
   http.patch('*/api/admin/applications/bulk-status', async ({ request }) => {
+    // Mirrors the server: ITDA decisions need the application in ITDA review, State decisions
+    // need it verified by the ITDA, and every decision except approval needs a remark.
     const url = new URL(request.url)
     const values = await request.json()
-    const allowed = new Set(adminScopeFilter(demoAdminApplicationsState, url).map((item) => item.id))
-    const selected = new Set((values.applicationIds || []).filter((id) => allowed.has(id)))
-    if (!selected.size) return HttpResponse.json({ message: 'Select at least one application in your ITDA scope' }, { status: 400 })
-    demoAdminApplicationsState = demoAdminApplicationsState.map((item) => selected.has(item.id)
-      ? { ...item, status: values.status, remarks: values.remarks || '', statusUpdatedAt: new Date().toISOString() }
+    const itdaDecisions = ['itda_verified', 'more_info_needed', 'itda_rejected']
+    const stateDecisions = ['state_approved', 'state_rejected']
+    if (![...itdaDecisions, ...stateDecisions].includes(values.status)) {
+      return HttpResponse.json({ message: `Choose one of: ${itdaDecisions.join(', ')}.` }, { status: 400 })
+    }
+    const remarks = typeof values.remarks === 'string' ? values.remarks.trim() : ''
+    if (!['itda_verified', 'state_approved'].includes(values.status) && !remarks) {
+      return HttpResponse.json({ message: 'Add a remark explaining this decision.' }, { status: 400 })
+    }
+    const ids = [...new Set(values.applicationIds || [])]
+    if (!ids.length || ids.length > 100) return HttpResponse.json({ message: 'Select between 1 and 100 applications.' }, { status: 400 })
+    const scoped = new Map(adminScopeFilter(demoAdminApplicationsState, url).map((item) => [item.id, item]))
+    const failed = []
+    const updatedIds = new Set()
+    for (const id of ids) {
+      const item = scoped.get(id)
+      if (!item) failed.push({ id, message: 'Application not found in your scope.' })
+      else if (itdaDecisions.includes(values.status) && !['submitted', 'under_itda_review'].includes(item.status)) failed.push({ id, message: 'This application is no longer in ITDA review.' })
+      else if (values.status === 'itda_verified' && (demoApplicationDocuments.get(id) || []).some((document) => document.verifiedStatus !== 'verified')) failed.push({ id, message: 'Verify every submitted document before forwarding.' })
+      else if (stateDecisions.includes(values.status) && item.status !== 'itda_verified') failed.push({ id, message: 'Only applications verified by the ITDA can receive a State decision.' })
+      else updatedIds.add(id)
+    }
+    demoAdminApplicationsState = demoAdminApplicationsState.map((item) => updatedIds.has(item.id)
+      ? { ...item, status: values.status, remarks, statusUpdatedAt: new Date().toISOString() }
       : item)
-    auditAdminAction('application.status_changed', [...selected].join(','))
-    return HttpResponse.json({ updated: selected.size, notified: Boolean(values.notifyApplicants) })
+    if (updatedIds.size) auditAdminAction('application.status_changed', [...updatedIds].join(','))
+    return HttpResponse.json({ updated: updatedIds.size, failed, notified: updatedIds.size > 0 })
   }),
-  http.get('*/api/admin/reports', ({ request }) => {
+  http.get('*/api/reports', ({ request }) => {
     const url = new URL(request.url)
     const youth = adminScopeFilter(demoAdminYouth, url)
     const applications = adminScopeFilter(demoAdminApplicationsState, url)
@@ -569,7 +768,9 @@ export const handlers = [
   http.get('*/api/itda/schemes', () => HttpResponse.json({ items: [], isDemo: true })),
   http.post('*/api/admin/master/itdas', async ({ request }) => {
     const values = await request.json()
-    if (!values.name?.trim() || !values.slug?.trim()) return HttpResponse.json({ message: 'Name and slug are required' }, { status: 400 })
+    if (!values.name?.trim() || !values.slug?.trim()) return HttpResponse.json({ message: 'ITDA name is required.' }, { status: 400 })
+    if (!values.districtId) return HttpResponse.json({ message: 'Provide a valid district identifier.' }, { status: 400 })
+    if (!values.hq?.trim()) return HttpResponse.json({ message: 'Headquarters is required.' }, { status: 400 })
     if (demoItdas.some((itda) => itda.id === values.slug || itda.slug === values.slug)) return HttpResponse.json({ message: 'This ITDA already exists' }, { status: 409 })
     const itda = {
       id: values.slug,
@@ -625,6 +826,86 @@ export const handlers = [
     itda.mandals.push(mandal)
     return HttpResponse.json({ id: mandal.id, name: values.name, itdaId: itda.id }, { status: 201 })
   }),
+  http.get('*/api/super/states', () => HttpResponse.json({ items: demoSuperAdminStates, isDemo: true })),
+  http.get('*/api/super/districts', () => HttpResponse.json({
+    items: [...new Set(mockItdas.map((itda) => itda.district).filter(Boolean))].map((name) => ({
+      _id: `demo-district-${String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      name,
+      stateId: demoSuperAdminStates[0]._id,
+      isActive: true,
+    })),
+    isDemo: true,
+  })),
+  http.get('*/api/super/itdas', ({ request }) => {
+    const url = new URL(request.url)
+    const onlyActive = url.searchParams.get('isActive') === 'true'
+    return HttpResponse.json({
+      items: demoItdas
+        .filter((itda) => !onlyActive || itda.active)
+        .map((itda) => ({ ...itda, code: itda.id.toUpperCase(), stateId: demoSuperAdminStates[0]._id, isDemo: true })),
+      isDemo: true,
+    })
+  }),
+  http.get('*/api/super/admins', ({ request }) => HttpResponse.json({
+    items: demoAdminUsersState.map((admin) => {
+      const state = demoSuperAdminStates.find((item) => item._id === admin.stateId)
+      const itda = demoItdas.find((item) => item.id === admin.itdaId)
+      return {
+        ...admin,
+        role: admin.role || 'itda_admin',
+        status: admin.status || (admin.active === false ? 'blocked' : 'active'),
+        assignedStateName: state?.name || admin.assignedStateName || '',
+        assignedItdaName: localize(itda?.name, languageFrom(request)) || admin.itdaName || '',
+      }
+    }),
+    isDemo: true,
+  })),
+  http.post('*/api/super/admins', async ({ request }) => {
+    const values = await request.json()
+    const digits = String(values.mobile || '').replace(/\D/g, '')
+    const mobile = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits
+    const state = demoSuperAdminStates.find((item) => item._id === values.stateId)
+    const itda = demoItdas.find((item) => item.id === values.itdaId)
+    const validAssignment = values.role === 'state_admin' ? state : values.role === 'itda_admin' ? itda : null
+    if (
+      String(values.name || '').trim().length < 2 ||
+      !/^[6-9]\d{9}$/.test(mobile) ||
+      (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(values.email).trim())) ||
+      String(values.password || '').length < 12 ||
+      new TextEncoder().encode(String(values.password || '')).length > 72 ||
+      !validAssignment
+    ) {
+      return HttpResponse.json({ message: 'Enter valid administrator details, password, and assignment.' }, { status: 400 })
+    }
+    if (demoAdminUsersState.some((admin) => admin.mobile === mobile || (values.email && admin.email === values.email))) {
+      return HttpResponse.json({ message: 'A demo account already uses this mobile number or email.' }, { status: 409 })
+    }
+    const admin = {
+      id: `sample-admin-${Date.now()}`,
+      name: String(values.name).trim(),
+      email: String(values.email || '').trim().toLowerCase(),
+      mobile,
+      role: values.role,
+      status: 'active',
+      active: true,
+      ...(values.role === 'state_admin'
+        ? { stateId: state._id, assignedStateName: state.name }
+        : { itdaId: itda.id, itdaName: localize(itda.name, languageFrom(request)) }),
+      isDemo: true,
+    }
+    demoAdminUsersState = [admin, ...demoAdminUsersState]
+    auditAdminAction('admin.updated', admin.id, admin.itdaId)
+    return HttpResponse.json({ user: admin, isDemo: true }, { status: 201 })
+  }),
+  http.patch('*/api/super/admins/:id/status', async ({ params, request }) => {
+    const admin = demoAdminUsersState.find((item) => item.id === params.id)
+    if (!admin) return HttpResponse.json({ message: 'Not found' }, { status: 404 })
+    const { status } = await request.json()
+    if (!['active', 'blocked'].includes(status)) return HttpResponse.json({ message: 'Invalid status' }, { status: 400 })
+    admin.status = status
+    admin.active = status === 'active'
+    return HttpResponse.json({ user: admin, isDemo: true })
+  }),
   http.get('*/api/admin/users', ({ request }) => HttpResponse.json({
     items: demoAdminUsersState.map((admin) => ({ ...admin, itdaName: localize(demoItdas.find((itda) => itda.id === admin.itdaId)?.name, languageFrom(request)) })),
     isDemo: true,
@@ -662,7 +943,7 @@ export const handlers = [
     Object.assign(admin, await request.json())
     return HttpResponse.json(admin)
   }),
-  http.get('*/api/admin/audit-logs', ({ request }) => {
+  http.get('*/api/super/audit-logs', ({ request }) => {
     const url = new URL(request.url)
     const items = adminScopeFilter(demoAuditLogsState, url).map((item) => ({
       ...item,
@@ -795,43 +1076,13 @@ export const handlers = [
     if (!opportunity) return HttpResponse.json({ message: 'Not found' }, { status: 404 })
     return HttpResponse.json({ ...localizeOpportunity(opportunity, language), isDemo: true })
   }),
-  http.get('*/api/schemes', () => HttpResponse.json({
-    items: mockOpportunities.map((opportunity) => ({
-      id: opportunity.id,
-      title: opportunity.title,
-      description: opportunity.description || opportunity.summary || '',
-      startDate: opportunity.startDate || opportunity.createdAt,
-      endDate: opportunity.endDate || opportunity.deadline,
-      eligibility: {
-        ageRange: { min: opportunity.ageMin, max: opportunity.ageMax },
-        education: opportunity.qualification && opportunity.qualification !== 'any' ? [opportunity.qualification] : [],
-        districts: [],
-        itdas: opportunity.itdaName ? [{ id: opportunity.itdaId, code: opportunity.itdaId, name: opportunity.itdaName }] : [],
-      },
-      requiredDocuments: opportunity.requiredDocuments || [],
-      isDemo: true,
-    })),
+  http.get('*/api/schemes', ({ request }) => HttpResponse.json({
+    items: mockOpportunities.map((opportunity) => toDemoScheme(opportunity, languageFrom(request))),
   })),
-  http.get('*/api/schemes/:id', ({ params }) => {
+  http.get('*/api/schemes/:id', ({ params, request }) => {
     const opportunity = mockOpportunities.find((item) => item.id === params.id)
     if (!opportunity) return HttpResponse.json({ message: 'Scheme not found.' }, { status: 404 })
-    return HttpResponse.json({
-      scheme: {
-        id: opportunity.id,
-        title: opportunity.title,
-        description: opportunity.description || opportunity.summary || '',
-        startDate: opportunity.startDate || opportunity.createdAt,
-        endDate: opportunity.endDate || opportunity.deadline,
-        eligibility: {
-          ageRange: { min: opportunity.ageMin, max: opportunity.ageMax },
-          education: opportunity.qualification && opportunity.qualification !== 'any' ? [opportunity.qualification] : [],
-          districts: [],
-          itdas: opportunity.itdaName ? [{ id: opportunity.itdaId, code: opportunity.itdaId, name: opportunity.itdaName }] : [],
-        },
-        requiredDocuments: opportunity.requiredDocuments || [],
-        isDemo: true,
-      },
-    })
+    return HttpResponse.json({ scheme: toDemoScheme(opportunity, languageFrom(request)) })
   }),
   http.post('*/api/support', () => HttpResponse.json({ received: true }, { status: 202 })),
   http.post('*/api/auth/login', async ({ request }) => {
@@ -871,59 +1122,74 @@ export const handlers = [
     const values = await request.json()
     const digits = String(values.mobile || '').replace(/\D/g, '')
     const nationalNumber = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits
-    const itda = demoItdas.find((item) => item.id === values.itdaId)
-    const mandal = itda?.mandals.find((item) => item.id === values.mandalId)
-    if (!values.fullName?.trim() || !/^[6-9]\d{9}$/.test(nationalNumber) || !values.dateOfBirth || !itda || !mandal || !values.qualification || String(values.password || '').length < 10) {
-      return HttpResponse.json({ message: 'Required registration fields are missing' }, { status: 400 })
+    const email = String(values.email || '').trim().toLowerCase()
+    if (
+      !values.fullName?.trim() ||
+      !/^[6-9]\d{9}$/.test(nationalNumber) ||
+      (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) ||
+      String(values.password || '').length < 10
+    ) {
+      return HttpResponse.json({ message: 'Enter valid account details and a password of at least 10 characters.' }, { status: 400 })
     }
-    const birthDate = new Date(`${values.dateOfBirth}T00:00:00`)
-    const today = new Date()
-    const age = today.getFullYear() - birthDate.getFullYear()
-      - (today < new Date(today.getFullYear(), birthDate.getMonth(), birthDate.getDate()) ? 1 : 0)
-    if (Number.isNaN(birthDate.getTime()) || birthDate > today || age < 18 || age > 30) {
-      return HttpResponse.json({ message: 'Registration is limited to youth aged 18–30' }, { status: 400 })
-    }
-    demoYouthProfile = {
-      ...demoYouthProfile,
-      fullName: values.fullName.trim(),
-      dateOfBirth: values.dateOfBirth || demoYouthProfile.dateOfBirth,
-      age,
-      mobile: values.mobile.trim(),
-      email: values.email?.trim() || '',
-      itdaId: values.itdaId,
-      itdaSlug: itda?.slug || values.itdaId,
-      mandalId: values.mandalId || '',
-      mandal: values.mandalName || '',
-      panchayatId: values.location?.panchayatId || '',
-      villageId: values.location?.villageId || '',
-      censusLocation: values.censusLocation || null,
-      location: {
-        itdaId: values.location?.itdaId || '',
-        mandalId: values.location?.mandalId || '',
-        panchayatId: values.location?.panchayatId || '',
-        villageId: values.location?.villageId || '',
-      },
-      village: values.village?.trim() || '',
-      qualification: values.qualification,
+    if (
+      demoRegisteredAccounts.has(`mobile:${nationalNumber}`) ||
+      (email && demoRegisteredAccounts.has(`email:${email}`))
+    ) {
+      return HttpResponse.json({ message: 'An account already uses this mobile number or email address.' }, { status: 409 })
     }
     return HttpResponse.json(createDemoOtpChallenge({
-      id: demoYouthProfile.id,
-      name: demoYouthProfile.fullName,
+      id: `demo-registered-${++demoOtpCounter}`,
+      name: values.fullName.trim(),
       role: 'youth',
-      email: demoYouthProfile.email,
-      mobile: demoYouthProfile.mobile,
+      email,
+      mobile: nationalNumber,
+      isRegistered: true,
+      profileComplete: false,
       isDemo: true,
-    }), { status: 201 })
+    }, 'register'), { status: 201 })
   }),
   http.post('*/api/auth/otp/verify', async ({ request }) => {
     const { challengeId, code } = await request.json()
-    const user = demoOtpChallenges.get(challengeId)
-    if (!user || code !== '123456') return HttpResponse.json({ message: 'The verification code is incorrect or expired.' }, { status: 400 })
+    const challenge = demoOtpChallenges.get(challengeId)
+    if (!challenge || code !== '123456') return HttpResponse.json({ message: 'The verification code is incorrect or expired.' }, { status: 400 })
     demoOtpChallenges.delete(challengeId)
+    const { user, purpose } = challenge
+    if (purpose === 'register') {
+      demoRegisteredAccounts.set(`mobile:${user.mobile}`, user)
+      if (user.email) demoRegisteredAccounts.set(`email:${user.email}`, user)
+      demoRegisteredProfiles.set(user.id, {
+        id: user.id,
+        fullName: user.name,
+        mobile: user.mobile,
+        email: user.email,
+        dateOfBirth: '',
+        gender: '',
+        district: '',
+        itdaId: '',
+        itdaSlug: '',
+        mandalId: '',
+        gramPanchayatId: '',
+        panchayatId: '',
+        villageId: '',
+        village: '',
+        category: '',
+        address: '',
+        qualification: '',
+        specialization: '',
+        experience: '',
+        skills: [],
+        interests: [],
+        notificationPreferences: { dashboard: true, sms: false, whatsapp: false, email: false, push: false },
+        profileComplete: false,
+        isDemo: true,
+      })
+      return HttpResponse.json({ registered: true })
+    }
     if (user.role === 'itda_admin') {
       const invitedAdmin = demoAdminUsersState.find((admin) => admin.id === user.id)
       if (invitedAdmin) invitedAdmin.active = true
     }
+    if (user.isRegistered) activeDemoUser = user
     return HttpResponse.json({
       accessToken: `demo-${user.role}-session-token`,
       user,
@@ -946,7 +1212,9 @@ export const handlers = [
   }, { status: 401 })),
   http.post('*/api/auth/demo-admin', async ({ request }) => {
     const values = await request.json()
-    const role = values.role === 'itda_admin' ? 'itda_admin' : 'state_admin'
+    const role = ['itda_admin', 'state_admin', 'super_admin'].includes(values.role)
+      ? values.role
+      : 'state_admin'
     if (role === 'itda_admin') {
       return HttpResponse.json(createDemoOtpChallenge({
         id: 'demo-itda-admin-paderu',
@@ -958,6 +1226,16 @@ export const handlers = [
         isDemo: true,
       }))
     }
+    if (role === 'super_admin') {
+      return HttpResponse.json(createDemoOtpChallenge({
+        id: 'demo-super-admin',
+        name: 'Sample Super Administrator',
+        role,
+        email: 'super.admin@example.org',
+        mobile: '9000000000',
+        isDemo: true,
+      }))
+    }
     return HttpResponse.json(createDemoOtpChallenge({
       id: 'demo-state-admin',
       name: 'Sample State Administrator',
@@ -966,7 +1244,75 @@ export const handlers = [
       isDemo: true,
     }))
   }),
-  http.get('*/api/youth/profile', () => HttpResponse.json(demoYouthProfile)),
+  http.get('*/api/admin-auth/super-admin-setup-status', () =>
+    HttpResponse.json({
+      available: !demoInitialSuperAdminSetupComplete,
+      isDemo: true,
+    }),
+  ),
+  http.post('*/api/admin-auth/super-admin-setup', async ({ request }) => {
+    const values = await request.json()
+    const digits = String(values.mobile || '').replace(/\D/g, '')
+    const mobile = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits
+    const email = String(values.email || '').trim().toLowerCase()
+    if (
+      values.setupToken !== 'demo-super-admin-setup-token' ||
+      String(values.name || '').trim().length < 2 ||
+      !/^[6-9]\d{9}$/.test(mobile) ||
+      (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) ||
+      String(values.password || '').length < 12 ||
+      new TextEncoder().encode(String(values.password || '')).length > 72
+    ) {
+      return HttpResponse.json({ message: 'Enter valid setup details, the demo setup token, and a password of 12 to 72 bytes.' }, { status: 400 })
+    }
+    if (demoInitialSuperAdminSetupComplete) {
+      return HttpResponse.json({ message: 'Initial Super Admin setup has already been claimed.' }, { status: 409 })
+    }
+    demoInitialSuperAdminSetupComplete = true
+    demoSuperAdminAccounts.push({
+      id: 'demo-initial-super-admin',
+      name: String(values.name).trim(),
+      email,
+      mobile: `+91${mobile.slice(-10, -4)}****`,
+      active: true,
+      twoFactorEnabled: false,
+      isDemo: true,
+    })
+    return HttpResponse.json({ user: { role: 'super_admin', isDemo: true } }, { status: 201 })
+  }),
+  http.get('*/api/admin-auth/super-admins', () =>
+    HttpResponse.json({ items: demoSuperAdminAccounts, isDemo: true }),
+  ),
+  http.post('*/api/admin-auth/super-admins', async ({ request }) => {
+    const values = await request.json()
+    const digits = String(values.mobile || '').replace(/\D/g, '')
+    const mobile = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits
+    const email = String(values.email || '').trim().toLowerCase()
+    if (
+      String(values.name || '').trim().length < 2 ||
+      !/^[6-9]\d{9}$/.test(mobile) ||
+      (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) ||
+      String(values.password || '').length < 12 ||
+      new TextEncoder().encode(String(values.password || '')).length > 72
+    ) {
+      return HttpResponse.json({ message: 'Enter valid Super Admin details and a password of 12 to 72 bytes.' }, { status: 400 })
+    }
+    if (demoSuperAdminAccounts.some((account) => account.mobile.endsWith(mobile.slice(-4)))) {
+      return HttpResponse.json({ message: 'A demo account already uses this mobile number.' }, { status: 409 })
+    }
+    const user = {
+      id: `demo-super-admin-${demoSuperAdminAccounts.length + 1}`,
+      name: String(values.name).trim(),
+      email,
+      mobile: `+91${mobile.slice(-10, -4)}****`,
+      active: true,
+      twoFactorEnabled: false,
+      isDemo: true,
+    }
+    demoSuperAdminAccounts.push(user)
+    return HttpResponse.json({ user }, { status: 201 })
+  }),
+  http.get('*/api/youth/profile', () => HttpResponse.json(getActiveDemoProfile())),
   http.get('*/api/youth/documents', () => HttpResponse.json({ items: demoYouthDocuments })),
   http.post('*/api/youth/documents', async ({ request }) => {
     const documentType = request.headers.get('x-document-type')
@@ -994,6 +1340,27 @@ export const handlers = [
   http.patch('*/api/youth/profile', async ({ request }) => {
     const values = await request.json()
     const { notificationPreferences, ...profileValues } = values
+    if (activeDemoUser?.isRegistered) {
+      const profile = {
+        ...getActiveDemoProfile(),
+        ...profileValues,
+        notificationPreferences: notificationPreferences
+          ? { ...getActiveDemoProfile().notificationPreferences, ...notificationPreferences }
+          : getActiveDemoProfile().notificationPreferences,
+        profileComplete: true,
+      }
+      demoRegisteredProfiles.set(activeDemoUser.id, profile)
+      activeDemoUser = {
+        ...activeDemoUser,
+        name: profile.fullName,
+        email: profile.email,
+        profileComplete: true,
+      }
+      for (const [key, account] of demoRegisteredAccounts) {
+        if (account.id === activeDemoUser.id) demoRegisteredAccounts.set(key, activeDemoUser)
+      }
+      return HttpResponse.json(profile)
+    }
     demoYouthProfile = {
       ...demoYouthProfile,
       ...profileValues,
@@ -1007,7 +1374,7 @@ export const handlers = [
   http.get('*/api/youth/dashboard', ({ request }) => {
     const language = languageFrom(request)
     const opportunities = mockOpportunities.map((item) => localizeOpportunity(item, language))
-    const ranked = rankOpportunities(demoYouthProfile, opportunities)
+    const ranked = rankOpportunities(getActiveDemoProfile(), opportunities)
     const recommended = ranked.filter((item) => item.eligibility.eligible).slice(0, 3).map((item) => item.opportunity)
     const upcomingDeadlines = ranked
       .filter((item) => item.eligibility.eligible && new Date(item.opportunity.deadline) >= new Date())
@@ -1019,17 +1386,34 @@ export const handlers = [
       summary.total += 1
       return summary
     }, { total: 0 })
-    const completedFields = [
-      demoYouthProfile.fullName,
-      demoYouthProfile.dateOfBirth,
-      demoYouthProfile.itdaId,
-      demoYouthProfile.mandalId,
-      demoYouthProfile.qualification,
-      demoYouthProfile.interests?.length,
-      demoYouthProfile.skills?.length,
-    ].filter(Boolean).length
+    const activeProfile = getActiveDemoProfile()
+    const completenessFields = activeDemoUser?.isRegistered
+      ? [
+          activeProfile.fullName,
+          activeProfile.mobile,
+          activeProfile.dateOfBirth,
+          activeProfile.gender,
+          activeProfile.category,
+          activeProfile.qualification,
+          activeProfile.district,
+          activeProfile.itdaId,
+          activeProfile.mandalId,
+          activeProfile.village,
+          activeProfile.address,
+          activeProfile.interests?.length,
+        ]
+      : [
+          activeProfile.fullName,
+          activeProfile.dateOfBirth,
+          activeProfile.itdaId,
+          activeProfile.mandalId,
+          activeProfile.qualification,
+          activeProfile.interests?.length,
+          activeProfile.skills?.length,
+        ]
+    const completedFields = completenessFields.filter(Boolean).length
     return HttpResponse.json({
-      profileCompleteness: Math.round((completedFields / 7) * 100),
+      profileCompleteness: Math.round((completedFields / completenessFields.length) * 100),
       recommendedOpportunities: recommended,
       upcomingDeadlines,
       applicationSummary,
@@ -1184,20 +1568,75 @@ export const handlers = [
   http.patch('*/api/applications/:id/withdraw', ({ params }) => {
     const application = demoApplications.find((item) => item.id === params.id)
     if (!application) return HttpResponse.json({ message: 'Not found' }, { status: 404 })
-    if (application.status !== 'applied') {
-      return HttpResponse.json({ message: 'This application can no longer be withdrawn' }, { status: 409 })
+    if (!['applied', 'submitted', 'more_info_needed'].includes(application.status)) {
+      return HttpResponse.json({ message: 'This application is already being reviewed and can no longer be withdrawn.' }, { status: 409 })
     }
     const withdrawnAt = new Date().toISOString()
     application.status = 'withdrawn'
     application.timeline = [...application.timeline, { status: 'withdrawn', date: withdrawnAt }]
     return HttpResponse.json(application)
   }),
+  // Demo-mode mirror of the student opportunity routes: the same eligibility check the rest
+  // of demo mode uses (matching.js) decides what the demo student sees.
+  http.get('*/api/student/opportunities', ({ request }) => {
+    const url = new URL(request.url)
+    const language = languageFrom(request)
+    const type = url.searchParams.get('type')
+    if (type && type !== 'all' && !['training', 'job', 'exam', 'skill', 'apprenticeship', 'job_fair'].includes(type)) return HttpResponse.json({ message: 'Unknown opportunity type.' }, { status: 400 })
+    const query = (url.searchParams.get('q') || '').trim().toLocaleLowerCase()
+    const items = demoVisibleOpportunities()
+      .filter((item) => !type || type === 'all' || item.type === type)
+      .map((item) => demoStudentOpportunity(item, language))
+      .filter((item) => !query || `${item.title} ${item.summary}`.toLocaleLowerCase().includes(query))
+      .sort((first, second) => url.searchParams.get('sort') === 'deadline'
+        ? new Date(first.deadline || '9999-12-31') - new Date(second.deadline || '9999-12-31')
+        : new Date(second.publishedAt || 0) - new Date(first.publishedAt || 0))
+    return HttpResponse.json({ ...paginate(items, url), isDemo: true })
+  }),
+  http.get('*/api/student/opportunity-applications', ({ request }) => {
+    const language = languageFrom(request)
+    const items = demoOpportunityApplications.map((application) => {
+      const opportunity = demoAdminOpportunities.find((item) => item.id === application.opportunityId)
+      return {
+        id: application.id,
+        status: application.status,
+        appliedAt: application.appliedAt,
+        updatedAt: application.appliedAt,
+        opportunity: { id: application.opportunityId, title: localize(opportunity?.title, language) || '', type: opportunity?.type || 'training', deadline: opportunity?.deadline || null },
+        history: [{ status: application.status, at: application.appliedAt, remark: '' }],
+      }
+    })
+    return HttpResponse.json({ items, isDemo: true })
+  }),
+  http.get('*/api/student/opportunities/:id/attachment', ({ params }) => {
+    const opportunity = demoVisibleOpportunities().find((item) => item.id === params.id)
+    if (!opportunity) return HttpResponse.json({ message: 'Opportunity not found.' }, { status: 404 })
+    return new HttpResponse(`Sample notice for ${localize(opportunity.title, 'en')} (demo data)`, {
+      headers: { 'Content-Type': 'text/plain', 'Content-Disposition': 'attachment; filename="notice.txt"' },
+    })
+  }),
+  http.get('*/api/student/opportunities/:id', ({ params, request }) => {
+    const opportunity = demoVisibleOpportunities().find((item) => item.id === params.id)
+    if (!opportunity) return HttpResponse.json({ message: 'Opportunity not found.' }, { status: 404 })
+    return HttpResponse.json({ opportunity: demoStudentOpportunity(opportunity, languageFrom(request), { detail: true }) })
+  }),
+  http.post('*/api/student/opportunities/:id/applications', ({ params }) => {
+    const opportunity = demoVisibleOpportunities().find((item) => item.id === params.id)
+    if (!opportunity) return HttpResponse.json({ message: 'Opportunity not found.' }, { status: 404 })
+    if (opportunity.status === 'closed') return HttpResponse.json({ message: 'Applications for this opportunity are closed.' }, { status: 409 })
+    if (demoOpportunityApplications.some((item) => item.opportunityId === params.id && item.status !== 'withdrawn')) {
+      return HttpResponse.json({ message: 'You have already applied to this opportunity.' }, { status: 409 })
+    }
+    const application = { id: `demo-opportunity-application-${Date.now()}`, opportunityId: params.id, status: 'applied', appliedAt: new Date().toISOString() }
+    demoOpportunityApplications = [application, ...demoOpportunityApplications]
+    return HttpResponse.json({ application: { id: application.id, status: application.status, appliedAt: application.appliedAt, updatedAt: application.appliedAt } }, { status: 201 })
+  }),
   http.get('*/api/youth/saved', ({ request }) => {
     const language = languageFrom(request)
     const items = demoSavedOpportunityIds
       .map((id) => mockOpportunities.find((item) => item.id === id))
       .filter(Boolean)
-      .map((item) => localizeOpportunity(item, language))
+      .map((item) => toDemoScheme(item, language))
     return HttpResponse.json({ items, isDemo: true })
   }),
   http.post('*/api/youth/saved/:id', ({ params }) => {

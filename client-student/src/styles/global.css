@@ -3,9 +3,9 @@
 @tailwind utilities;
 
 :root {
-  font-family: Inter, 'Noto Sans Telugu', sans-serif;
-  color: #18241d;
-  background: #f8faf8;
+  font-family: var(--yuvatha-font-sans);
+  color: var(--yuvatha-color-ink);
+  background: var(--yuvatha-color-canvas);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -44,7 +44,7 @@ a {
 
 ::selection {
   color: #fff;
-  background: #146c43;
+  background: var(--yuvatha-color-forest-600);
 }
 
 :focus-visible {

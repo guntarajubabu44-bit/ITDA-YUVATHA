@@ -41,7 +41,7 @@ export function getApiErrorDetails(error) {
   return {
     apiCode: code,
     userMessage:
-      code === API_ERROR_CODES.UNAUTHORIZED
+      [API_ERROR_CODES.UNAUTHORIZED, API_ERROR_CODES.RATE_LIMITED].includes(code)
         && typeof responseMessage === 'string'
         && responseMessage.trim()
         ? responseMessage

@@ -16,7 +16,11 @@ const certificateSchema = new mongoose.Schema(
     secureUrl: { type: String, required: true, select: false },
     resourceType: { type: String, enum: ['image', 'raw'], required: true },
     format: { type: String, required: true, trim: true, maxlength: 12 },
-    mimeType: { type: String, enum: ['application/pdf', 'image/jpeg', 'image/png'], required: true },
+    mimeType: {
+      type: String,
+      enum: ['application/pdf', 'image/jpeg', 'image/png'],
+      required: true,
+    },
     bytes: { type: Number, required: true, min: 1, max: 5 * 1024 * 1024 },
     verificationStatus: {
       type: String,

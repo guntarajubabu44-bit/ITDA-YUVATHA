@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Skeleton } from '../../components/ui'
 import { fetchApplications, withdrawApplication } from './api'
+import { fetchOpportunityApplications } from '../opportunities/api'
 
 function formatDate(value, language) {
   const date = new Date(value)
@@ -24,6 +25,8 @@ export default function ApplicationsPage() {
   const queryClient = useQueryClient()
   const [withdrawTarget, setWithdrawTarget] = useState(null)
   const query = useQuery({ queryKey: ['youth', 'applications'], queryFn: fetchApplications })
+  // Applications to jobs, trainings, exams and events posted by ITDA and State offices.
+  const postedQuery = useQuery({ queryKey: ['youth', 'opportunity-applications'], queryFn: fetchOpportunityApplications })
   const withdrawMutation = useMutation({
     mutationFn: withdrawApplication,
     onSuccess: () => {
@@ -74,7 +77,7 @@ export default function ApplicationsPage() {
                 <Link to={`/applications/${encodeURIComponent(application.id)}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-forest-200 px-4 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
                   {t('youth.viewTimeline')}<ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
-                {application.status === 'applied' && (
+                {['applied', 'submitted', 'more_info_needed'].includes(application.status) && (
                   <Button type="button" variant="outline" onClick={() => setWithdrawTarget(application)}>{t('youth.withdraw')}</Button>
                 )}
               </div>
@@ -82,6 +85,27 @@ export default function ApplicationsPage() {
           ))}
         </div>
       )}
+
+      <section aria-labelledby="posted-applications-heading" className="space-y-4 pt-4">
+        <h2 id="posted-applications-heading" className="text-xl font-bold text-ink">{t('youth.postedApplicationsTitle')}</h2>
+        {postedQuery.isLoading && <Skeleton className="h-28 rounded-3xl" />}
+        {postedQuery.isError && <ErrorState title={t('errors.genericTitle')} onRetry={() => postedQuery.refetch()}>{postedQuery.error?.userMessage || t('errors.network')}</ErrorState>}
+        {postedQuery.isSuccess && (postedQuery.data.items || []).length === 0 && <p className="text-sm text-muted">{t('youth.noPostedApplications')}</p>}
+        {postedQuery.isSuccess && (postedQuery.data.items || []).map((application) => (
+          <Card key={application.id} className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant={statusVariant(application.status)}>{t(`youth.statuses.${application.status}`, { defaultValue: application.status })}</Badge>
+                <Badge variant="outline">{t(`opportunities.types.${application.opportunity.type}`, { defaultValue: application.opportunity.type })}</Badge>
+              </div>
+              <h3 className="mt-2 font-bold text-ink">
+                <Link to={`/opportunities/${encodeURIComponent(application.opportunity.id)}?source=itda`} className="rounded-sm hover:text-forest-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">{application.opportunity.title}</Link>
+              </h3>
+              <p className="mt-1 text-sm text-muted">{t('youth.submittedOn', { date: formatDate(application.appliedAt, i18n.language) })}</p>
+            </div>
+          </Card>
+        ))}
+      </section>
 
       {withdrawMutation.isError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{withdrawMutation.error?.userMessage || t('errors.network')}</p>}
       <ConfirmDialog

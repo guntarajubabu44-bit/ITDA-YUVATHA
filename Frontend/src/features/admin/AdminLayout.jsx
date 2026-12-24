@@ -1,6 +1,24 @@
 import { useState } from 'react'
-import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Bell, BriefcaseBusiness, CalendarDays, ClipboardList, Database, FileBarChart, GraduationCap, LayoutDashboard, LogOut, MapPinned, ScrollText, Settings2, ShieldCheck, UsersRound, Activity, CircleUserRound } from 'lucide-react'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import {
+  ArrowLeft,
+  Bell,
+  BriefcaseBusiness,
+  CircleUserRound,
+  ClipboardList,
+  Database,
+  FileBarChart,
+  FileCheck2,
+  LayoutDashboard,
+  LogOut,
+  MapPinned,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ShieldCheck,
+  UsersRound,
+  X,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../../app/store'
 import { ErrorState } from '../../components/ui'
@@ -8,51 +26,76 @@ import { adminItdaScope } from './utils'
 import api from '../../services/axios'
 
 const superAdminNavigation = [
-  { id: 'super-admin-settings-title', label: 'Overview', icon: LayoutDashboard },
-  { id: 'general-settings', label: 'General settings', icon: Settings2 },
-  { id: 'user-role-settings', label: 'Users & roles', icon: UsersRound },
-  { id: 'dashboard-settings', label: 'Dashboards', icon: LayoutDashboard },
-  { id: 'notification-settings', label: 'Notifications', icon: Bell },
-  { id: 'security-settings', label: 'Security', icon: ShieldCheck },
-  { id: 'backup-settings', label: 'Backup & data', icon: Database },
-  { id: 'system-settings', label: 'System', icon: Activity },
+  { to: '/super-admin/dashboard', labelKey: 'dashboard', icon: LayoutDashboard },
+  { to: '/super-admin/admins', labelKey: 'superAdmins', icon: ShieldCheck },
+  { to: '/super-admin/register/state-admin', labelKey: 'stateAdminRegistration', icon: UsersRound },
+  { to: '/super-admin/register/itda-admin', labelKey: 'itdaAdminRegistration', icon: MapPinned },
+  { to: '/super-admin/manage-admins', labelKey: 'adminManagement', icon: ClipboardList },
+  { to: '/super-admin/youth', labelKey: 'userManagement', icon: UsersRound },
+  { to: '/super-admin/manage?type=job', labelKey: 'opportunities', icon: BriefcaseBusiness },
+  { to: '/super-admin/applications', labelKey: 'applications', icon: ClipboardList },
+  { to: '/super-admin/application-review', labelKey: 'applicationReview', icon: FileCheck2 },
+  { to: '/super-admin/itda-directory', labelKey: 'itdaDirectory', icon: Database },
+  { to: '/super-admin/notifications', labelKey: 'notifications', icon: Bell },
+  { to: '/super-admin/reports', labelKey: 'reports', icon: FileBarChart },
+  { to: '/super-admin/dashboard#general-settings', labelKey: 'settings', icon: PanelLeftOpen },
+  { to: '/super-admin/profile', labelKey: 'profile', icon: CircleUserRound },
 ]
 
 const stateAdminNavigation = [
-  { to: '/admin/dashboard', label: 'General', icon: LayoutDashboard },
-  { to: '/admin/reports?groupBy=itda', label: 'ITDA-wise applications', icon: FileBarChart },
-  { to: '/admin/reports?groupBy=district', label: 'District-wise applications', icon: MapPinned },
-  { to: '/admin/applications', label: 'Application details', icon: ClipboardList },
+  { to: '/admin/dashboard', labelKey: 'dashboard', icon: LayoutDashboard },
+  { to: '/admin/youth', labelKey: 'userManagement', icon: UsersRound },
+  { to: '/admin/itda-admins', labelKey: 'itdaAdmins', icon: UsersRound },
+  { to: '/admin/applications', labelKey: 'applications', icon: ClipboardList },
+  { to: '/admin/opportunities', labelKey: 'opportunities', icon: BriefcaseBusiness },
+  { to: '/admin/itda-directory', labelKey: 'itdaDirectory', icon: Database },
+  { to: '/admin/notifications', labelKey: 'notifications', icon: Bell },
+  { to: '/admin/reports', labelKey: 'reports', icon: FileBarChart },
+  { to: '/admin/settings', labelKey: 'settings', icon: PanelLeftOpen },
+  { to: '/admin/profile', labelKey: 'profile', icon: CircleUserRound },
 ]
 
 const itdaAdminNavigation = [
-  { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/admin/youth', label: 'Youth', icon: UsersRound },
-  { to: '/admin/locations', label: 'Mandals & Villages', icon: MapPinned },
-  { to: '/admin/manage?type=training', label: 'Training', icon: GraduationCap },
-  { to: '/admin/manage?type=job', label: 'Jobs', icon: BriefcaseBusiness },
-  { to: '/admin/schemes', label: 'Schemes', icon: ScrollText },
-  { to: '/admin/applications', label: 'Applications', icon: ClipboardList },
-  { to: '/admin/create?type=notification', label: 'Notifications', icon: Bell },
-  { to: '/admin/manage?type=job_fair', label: 'Events', icon: CalendarDays },
-  { to: '/admin/reports', label: 'Reports', icon: FileBarChart },
-  { to: '/admin/settings', label: 'Settings', icon: Settings2 },
-  { to: '/admin/profile', label: 'Profile', icon: CircleUserRound },
+  { to: '/admin/dashboard', labelKey: 'dashboard', icon: LayoutDashboard },
+  { to: '/admin/youth', labelKey: 'userManagement', icon: UsersRound },
+  { to: '/admin/applications', labelKey: 'applications', icon: ClipboardList },
+  { to: '/admin/manage?type=job', labelKey: 'opportunities', icon: BriefcaseBusiness },
+  { to: '/admin/itda-directory', labelKey: 'itdaDirectory', icon: Database },
+  { to: '/admin/notifications', labelKey: 'notifications', icon: Bell },
+  { to: '/admin/reports', labelKey: 'reports', icon: FileBarChart },
+  { to: '/admin/settings', labelKey: 'settings', icon: PanelLeftOpen },
+  { to: '/admin/profile', labelKey: 'profile', icon: CircleUserRound },
 ]
+
+function isActiveLink(pathname, to) {
+  const [path] = to.split(/[?#]/)
+  return pathname === path || pathname.startsWith(`${path}/`)
+}
 
 export default function AdminLayout() {
   const { t, i18n } = useTranslation()
-  const { pathname, search: currentSearch } = useLocation()
+  const { pathname } = useLocation()
   const navigate = useNavigate()
   const user = useAuthStore((state) => state.user)
   const clearSession = useAuthStore((state) => state.clearSession)
   const [signOutError, setSignOutError] = useState('')
+  const [collapsed, setCollapsed] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const isSuperAdmin = user?.role === 'super_admin'
   const isSuperAdminPage = pathname.startsWith('/super-admin')
   const isStateAdmin = user?.role === 'state_admin'
-  const isStateAdminWorkspace = isStateAdmin && !isSuperAdminPage
-  const isItdaAdminWorkspace = user?.role === 'itda_admin' && !isSuperAdminPage
   const scopeMissing = user?.role === 'itda_admin' && !adminItdaScope(user)
-  const itdaName = user?.itdaName || (typeof user?.itda?.name === 'string' ? user.itda.name : user?.itda?.name?.[i18n.language]) || adminItdaScope(user)
+  const itdaName =
+    user?.itdaName ||
+    (typeof user?.itda?.name === 'string'
+      ? user.itda.name
+      : user?.itda?.name?.[i18n.language]) ||
+    adminItdaScope(user)
+  const navigation = isSuperAdminPage
+    ? superAdminNavigation
+    : isStateAdmin
+      ? stateAdminNavigation
+      : itdaAdminNavigation
 
   const signOut = async () => {
     setSignOutError('')
@@ -62,7 +105,7 @@ export default function AdminLayout() {
       setSignOutError(error.userMessage || error.message || t('errors.network'))
     } finally {
       clearSession()
-      navigate('/admin/login', { replace: true })
+      navigate(isSuperAdmin ? '/super-admin/login' : '/admin/login', { replace: true })
     }
   }
 
@@ -70,77 +113,113 @@ export default function AdminLayout() {
     return <main className="container-page py-10"><ErrorState title={t('admin.errors.scopeTitle')}>{t('admin.errors.scopeBody')}</ErrorState></main>
   }
 
+  const sidebar = (
+    <div className="flex h-full flex-col bg-white">
+      <div className={`flex min-h-[72px] items-center justify-between border-b border-slate-100 px-4 ${collapsed ? 'lg:justify-center lg:px-2' : ''}`}>
+        {!collapsed && (
+          <div className="min-w-0">
+            <p className="truncate text-sm font-extrabold tracking-wide text-forest-900">{t('admin.brand')}</p>
+            <p className="mt-1 truncate text-xs text-slate-500">
+              {t(`admin.roles.${user?.role || 'itda_admin'}`)}
+              {user?.role === 'itda_admin' && itdaName ? ` · ${itdaName}` : ''}
+            </p>
+          </div>
+        )}
+        <button
+          type="button"
+          className="hidden min-h-10 min-w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 lg:flex"
+          aria-label={t(collapsed ? 'admin.sidebar.expand' : 'admin.sidebar.collapse')}
+          onClick={() => setCollapsed((value) => !value)}
+        >
+          {collapsed ? <PanelLeftOpen className="h-5 w-5" aria-hidden="true" /> : <PanelLeftClose className="h-5 w-5" aria-hidden="true" />}
+        </button>
+        <button
+          type="button"
+          className="grid min-h-10 min-w-10 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 lg:hidden"
+          aria-label={t('admin.sidebar.close')}
+          onClick={() => setMobileOpen(false)}
+        >
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+
+      <nav aria-label={t('admin.navigation')} className="flex-1 space-y-1 overflow-y-auto p-3">
+        {navigation.map(({ to, label, labelKey, icon: Icon }) => {
+          const active = isActiveLink(pathname, to)
+          const itemLabel = label || t(`admin.sidebar.${labelKey}`)
+          return (
+            <Link
+              key={to}
+              to={to}
+              title={collapsed ? itemLabel : undefined}
+              aria-current={active ? 'page' : undefined}
+              onClick={() => setMobileOpen(false)}
+              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 ${collapsed ? 'lg:justify-center lg:px-0' : ''} ${active ? 'bg-forest-50 text-forest-900' : 'text-slate-700 hover:bg-forest-50 hover:text-forest-800'}`}
+            >
+              <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className={collapsed ? 'lg:hidden' : ''}>{itemLabel}</span>
+            </Link>
+          )
+        })}
+      </nav>
+
+      <div className="space-y-1 border-t border-slate-100 p-3">
+        <Link
+          to="/"
+          title={collapsed ? t('admin.backToPortal') : undefined}
+          onClick={() => setMobileOpen(false)}
+          className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 ${collapsed ? 'lg:justify-center lg:px-0' : ''}`}
+        >
+          <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <span className={collapsed ? 'lg:hidden' : ''}>{t('admin.backToPortal')}</span>
+        </Link>
+        <button
+          type="button"
+          onClick={signOut}
+          title={collapsed ? t('admin.sidebar.logout') : undefined}
+          className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 ${collapsed ? 'lg:justify-center lg:px-0' : ''}`}
+        >
+          <LogOut className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <span className={collapsed ? 'lg:hidden' : ''}>{t('admin.sidebar.logout')}</span>
+        </button>
+      </div>
+    </div>
+  )
+
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="admin-shell-header flex min-h-[72px] items-center justify-between gap-4 bg-forest-900 px-4 text-white sm:px-6">
-        <div>
-          <p className="text-sm font-extrabold tracking-wide">{t('admin.brand')}</p>
-          <p className="text-xs text-white/70">{t(isStateAdmin ? 'admin.roles.state_admin' : 'admin.roles.itda_admin')}</p>
+      <div className="fixed inset-x-0 top-0 z-30 flex min-h-14 items-center justify-between border-b border-slate-200 bg-white px-4 lg:hidden">
+        <p className="text-sm font-extrabold text-forest-900">{t('admin.brand')}</p>
+        <button
+          type="button"
+          className="grid min-h-10 min-w-10 place-items-center rounded-lg text-forest-900 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600"
+          aria-label={t('admin.sidebar.open')}
+          aria-expanded={mobileOpen}
+          onClick={() => setMobileOpen(true)}
+        >
+          <Menu className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+
+      <aside className={`fixed inset-y-0 left-0 z-40 hidden border-r border-slate-200 bg-white transition-[width] duration-200 lg:block ${collapsed ? 'w-[4.5rem]' : 'w-64'}`}>
+        {sidebar}
+      </aside>
+
+      {mobileOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <button type="button" className="absolute inset-0 bg-slate-950/40" aria-label={t('admin.sidebar.close')} onClick={() => setMobileOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] border-r border-slate-200 bg-white shadow-xl">
+            {sidebar}
+          </aside>
         </div>
-        <div className="flex items-center gap-3">
-          {!isStateAdmin && <span className="hidden rounded-full bg-white/10 px-3 py-1 text-xs font-semibold sm:inline">{itdaName}</span>}
-          <Link to="/" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-saffron-300">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />{t('admin.backToPortal')}
-          </Link>
-        </div>
-      </header>
+      )}
 
-      {isStateAdminWorkspace && <nav aria-label="State Admin navigation" className="flex gap-1 overflow-x-auto border-b border-forest-100 bg-white px-3 py-2 lg:hidden">
-        {stateAdminNavigation.map(({ to, label, icon: Icon }) => {
-          const [path, search = ''] = to.split('?')
-          const active = pathname === path && (!search || currentSearch.slice(1) === search)
-          return <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={`flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${active ? 'bg-forest-50 text-forest-900' : 'text-forest-800 hover:bg-forest-50'}`}><Icon className="h-4 w-4" aria-hidden="true" />{label}</Link>
-        })}
-      </nav>}
-
-      {isItdaAdminWorkspace && <nav aria-label="ITDA Admin navigation" className="flex gap-1 overflow-x-auto border-b border-forest-100 bg-white px-3 py-2 lg:hidden">
-        {itdaAdminNavigation.map(({ to, label, icon: Icon }) => {
-          const [path, query = ''] = to.split('?')
-          const active = pathname === path && (!query || currentSearch.slice(1) === query)
-          return <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={`flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${active ? 'bg-forest-50 text-forest-900' : 'text-forest-800 hover:bg-forest-50'}`}><Icon className="h-4 w-4" aria-hidden="true" />{label}</Link>
-        })}
-        <button type="button" onClick={signOut} className="flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"><LogOut className="h-4 w-4" aria-hidden="true" />Logout</button>
-      </nav>}
-
-      {isSuperAdminPage && <nav aria-label="Super Admin sections" className="flex gap-1 overflow-x-auto border-b border-forest-100 bg-white px-3 py-2 lg:hidden">
-        {superAdminNavigation.map(({ id, label }) => <a key={id} href={`/super-admin/dashboard#${id}`} className="min-h-10 shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-forest-800 hover:bg-forest-50">{label}</a>)}
-      </nav>}
-      <div className="mx-auto flex min-h-[calc(100vh-72px)] max-w-[1600px]">
-        {isSuperAdminPage && <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white lg:block">
-          <nav aria-label="Super Admin sections" className="sticky top-0 space-y-1 p-4">
-            <p className="mb-3 px-3 text-xs font-bold uppercase tracking-wider text-slate-500">Super Admin</p>
-            {superAdminNavigation.map(({ id, label, icon: Icon }) => <a key={id} href={`/super-admin/dashboard#${id}`} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-slate-700 hover:bg-forest-50 hover:text-forest-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600"><Icon className="h-4 w-4" aria-hidden="true" />{label}</a>)}
-            <div className="mt-4 border-t border-slate-100 pt-3">
-              <Link to="/admin/dashboard" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-slate-700 hover:bg-forest-50 hover:text-forest-800"><FileBarChart className="h-4 w-4" aria-hidden="true" />Admin workspace</Link>
-            </div>
-          </nav>
-        </aside>}
-        {isStateAdminWorkspace && <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:block">
-          <nav aria-label="State Admin navigation" className="sticky top-0 space-y-1 p-4">
-            <p className="mb-3 px-3 text-xs font-bold uppercase tracking-wider text-slate-500">General</p>
-            {stateAdminNavigation.map(({ to, label, icon: Icon }) => {
-              const [path, search = ''] = to.split('?')
-              const active = pathname === path && (!search || currentSearch.slice(1) === search)
-              return <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 ${active ? 'bg-forest-50 text-forest-900' : 'text-slate-700 hover:bg-forest-50 hover:text-forest-800'}`}><Icon className="h-4 w-4" aria-hidden="true" />{label}</Link>
-            })}
-          </nav>
-        </aside>}
-        {isItdaAdminWorkspace && <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:block">
-          <nav aria-label="ITDA Admin navigation" className="sticky top-0 max-h-screen space-y-1 overflow-y-auto p-4">
-            <p className="mb-3 px-3 text-xs font-bold uppercase tracking-wider text-slate-500">ITDA Admin</p>
-            {itdaAdminNavigation.map(({ to, label, icon: Icon }) => {
-              const [path, query = ''] = to.split('?')
-              const active = pathname === path && (!query || currentSearch.slice(1) === query)
-              return <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={`flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 ${active ? 'bg-forest-50 text-forest-900' : 'text-slate-700 hover:bg-forest-50 hover:text-forest-800'}`}><Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{label}</Link>
-            })}
-            <button type="button" onClick={signOut} className="mt-2 flex min-h-10 w-full items-center gap-3 rounded-xl border-t border-slate-100 px-3 pt-2 text-left text-sm font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"><LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />Logout</button>
-          </nav>
-        </aside>}
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <main className={`min-h-screen min-w-0 pt-14 transition-[margin] duration-200 lg:pt-0 ${collapsed ? 'lg:ml-[4.5rem]' : 'lg:ml-64'}`}>
+        <div className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           {signOutError && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{signOutError}</p>}
           <Outlet />
-        </main>
-      </div>
+        </div>
+      </main>
     </div>
   )
 }

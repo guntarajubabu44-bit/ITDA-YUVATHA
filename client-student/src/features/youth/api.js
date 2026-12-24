@@ -1,4 +1,5 @@
 import api from '../../services/axios'
+import { USE_MOCK_API } from '../../services/runtimeConfig'
 
 export async function fetchYouthDashboard() {
   const { data } = await api.get('/youth/dashboard')
@@ -20,14 +21,42 @@ export async function requestAccountDeletion() {
   return data
 }
 
+// The API serves a student's opportunity applications at /student/opportunity-applications;
+// /applications exists only in the mock service worker.
+function toApplicationView(item) {
+  return {
+    ...item,
+    title: item.title || item.opportunity?.title || '',
+    opportunityId: item.opportunityId || item.opportunity?.id,
+    submittedAt: item.submittedAt || item.appliedAt,
+    timeline:
+      item.timeline ||
+      (item.history || []).map((entry) => ({ status: entry.status, date: entry.at })),
+  }
+}
+
 export async function fetchApplications() {
-  const { data } = await api.get('/applications')
-  return data
+  if (USE_MOCK_API) {
+    const { data } = await api.get('/applications')
+    return data
+  }
+  const { data } = await api.get('/student/opportunity-applications')
+  return { ...data, items: (data?.items || []).map(toApplicationView) }
 }
 
 export async function fetchApplication(id) {
-  const { data } = await api.get(`/applications/${encodeURIComponent(id)}`)
-  return data
+  if (USE_MOCK_API) {
+    const { data } = await api.get(`/applications/${encodeURIComponent(id)}`)
+    return data
+  }
+  const { items } = await fetchApplications()
+  const application = items.find((item) => item.id === id)
+  if (!application) {
+    const error = new Error('Application not found.')
+    error.response = { status: 404 }
+    throw error
+  }
+  return application
 }
 
 export async function withdrawApplication(id) {

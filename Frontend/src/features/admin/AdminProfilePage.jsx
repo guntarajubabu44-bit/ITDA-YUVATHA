@@ -15,13 +15,19 @@ function ProfileField({ label, value }) {
 export default function AdminProfilePage() {
   const { t, i18n } = useTranslation()
   const user = useAuthStore((state) => state.user)
+  const roleLabel = t(`admin.roles.${user?.role}`)
+  const assignment = user?.role === 'state_admin'
+    ? user?.assignedStateName || user?.assignedState || '—'
+    : user?.role === 'itda_admin'
+      ? adminItdaLabel(user, i18n.language)
+      : 'Platform-wide'
 
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">YUVATHA AP · ITDA Administration</p>
+        <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">YUVATHA AP · Administration</p>
         <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink">Profile</h1>
-        <p className="mt-2 text-muted">Your ITDA administrator account details.</p>
+        <p className="mt-2 text-muted">Your administrator account details.</p>
       </header>
       <Card>
         <div className="mb-4 flex items-center gap-3">
@@ -30,15 +36,16 @@ export default function AdminProfilePage() {
           </span>
           <div>
             <h2 className="font-bold text-ink">{user?.name || user?.fullName || 'Administrator'}</h2>
-            <Badge variant="success">ITDA Admin</Badge>
+            <Badge variant="success">{roleLabel}</Badge>
           </div>
         </div>
         <dl>
           <ProfileField label="Name" value={user?.name || user?.fullName} />
           <ProfileField label="Email" value={user?.email} />
           <ProfileField label="Mobile" value={user?.mobile} />
-          <ProfileField label="ITDA" value={adminItdaLabel(user, i18n.language)} />
-          <ProfileField label="Role" value={t('admin.roles.itda_admin')} />
+          <ProfileField label="Assignment" value={assignment} />
+          <ProfileField label="Login ID" value={user?.loginId} />
+          <ProfileField label="Role" value={roleLabel} />
         </dl>
       </Card>
     </div>

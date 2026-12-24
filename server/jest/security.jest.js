@@ -7,6 +7,8 @@ process.env.JWT_REFRESH_SECRET = 'b'.repeat(32)
 process.env.OTP_PEPPER = 'c'.repeat(32)
 process.env.TOTP_ENCRYPTION_KEY = 'd'.repeat(32)
 process.env.ADMIN_IP_ALLOWLIST = '127.0.0.1'
+// Keep the real 2FA rules under test even if a local server/.env turns them off.
+process.env.ADMIN_MFA_DISABLED = 'false'
 process.env.CLIENT_STUDENT_URL = 'http://localhost:5174'
 process.env.CLIENT_ADMIN_URL = 'http://localhost:5173'
 
@@ -149,6 +151,7 @@ describe('admin authentication and 2FA', () => {
       ...userFor('super_admin'),
       passwordHash,
       email: 'admin@example.test',
+      loginId: 'SUP-ADMIN001',
       save: jest.fn().mockResolvedValue(undefined),
     }
     jest.spyOn(User, 'findOne').mockReturnValue({
@@ -164,11 +167,16 @@ describe('admin authentication and 2FA', () => {
       .post('/api/admin-auth/login')
       .set('Origin', origin)
       .set('X-CSRF-Token', token)
-      .send({ mobile: '9999990001', password: 'correct-horse-battery-staple' })
+      .send({
+        identifier: account.loginId,
+        role: 'super_admin',
+        password: 'correct-horse-battery-staple',
+      })
 
     expect(login.status).toBe(200)
     expect(login.body.data.requiresTwoFactor).toBe(true)
     expect(login.body.data.setupRequired).toBe(true)
+    expect(User.findOne).toHaveBeenCalledWith({ $or: [{ loginId: account.loginId }] })
 
     const setup = await agent
       .post('/api/admin-auth/2fa/setup')
@@ -209,6 +217,7 @@ describe('role-to-route-group authorization matrix', () => {
     jest.spyOn(User, 'findById').mockResolvedValue(user)
     const profileQuery = {
       populate: () => profileQuery,
+      lean: async () => null,
       then: (resolve, reject) => Promise.resolve(null).then(resolve, reject),
     }
     jest.spyOn(StudentProfile, 'findOne').mockReturnValue(profileQuery)
@@ -225,6 +234,17 @@ describe('role-to-route-group authorization matrix', () => {
       expect(response.status).toBe(expectedStatus)
     }
   })
+
+  test.each(roles.filter((role) => role !== 'itda_admin'))(
+    '%s cannot access ITDA scheme management',
+    async (role) => {
+      jest.spyOn(User, 'findById').mockResolvedValue(userFor(role))
+      const response = await request(app)
+        .get('/api/itda/managed-schemes')
+        .set('Authorization', `Bearer ${tokenFor(role)}`)
+      expect(response.status).toBe(403)
+    },
+  )
 
   test('ends an administrator session after the inactivity limit', async () => {
     const user = {

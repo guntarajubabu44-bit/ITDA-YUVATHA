@@ -22,11 +22,20 @@ describe('mock Paderu directory', () => {
     expect(paderu.dataYear).toBe(2011)
     expect(paderu.villageData.censusDistrictCode).toBe('544')
     expect(paderu.supportsGramPanchayats).toBe(false)
-    expect(paderu.mandals.map((mandal) => mandal.villages.length)).toEqual([
-      315, 170, 249, 87, 328, 174, 168, 162, 325, 214, 271,
-    ])
-    const villageIds = paderu.mandals.flatMap((mandal) => mandal.villages.map((village) => village.id))
+    expect(
+      paderu.mandals.map(
+        (mandal) => mandal.villages.filter((village) => !village.userProvided).length,
+      ),
+    ).toEqual([315, 170, 249, 87, 328, 174, 168, 162, 325, 214, 271])
+    const villageIds = paderu.mandals.flatMap((mandal) =>
+      mandal.villages.filter((village) => !village.userProvided).map((village) => village.id),
+    )
     expect(villageIds).toHaveLength(2463)
     expect(new Set(villageIds).size).toBe(2463)
+    const supplementalVillages = paderu.mandals.flatMap((mandal) =>
+      mandal.villages.filter((village) => village.userProvided),
+    )
+    expect(supplementalVillages).toHaveLength(9)
+    expect(supplementalVillages.every((village) => village.dataYear === 2025)).toBe(true)
   })
 })

@@ -34,7 +34,7 @@ export default function NotificationToast() {
           )}
           {toastNotification.opportunityId && (
             <Link
-              to={`/opportunities/${encodeURIComponent(toastNotification.opportunityId)}`}
+              to={`/schemes/${encodeURIComponent(toastNotification.opportunityId)}`}
               onClick={dismissToast}
               className="mt-2 inline-flex min-h-11 items-center font-semibold text-forest-700 underline underline-offset-2"
             >

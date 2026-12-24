@@ -1,8 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ExternalLink } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
-import { decideStateApplication, fetchStateApplication } from './api'
+import {
+  decideStateApplication,
+  fetchStateApplication,
+  fetchStateDocumentFile,
+  overrideStateApplicationDecision,
+} from './api'
+import { useAuthStore } from '../../app/store'
 import {
   EmptyState,
   ErrorNotice,
@@ -26,8 +32,68 @@ function applicationStatus(status = '') {
   return status.replaceAll('_', ' ')
 }
 
+function PrivateDocumentLink({ document }) {
+  const [requested, setRequested] = useState(false)
+  const fileQuery = useQuery({
+    queryKey: ['state-admin', 'document-file', document._id],
+    queryFn: () => fetchStateDocumentFile(document._id),
+    enabled: requested,
+    retry: false,
+  })
+  const [fileUrl, setFileUrl] = useState('')
+
+  useEffect(() => {
+    if (!fileQuery.data) {
+      setFileUrl('')
+      return undefined
+    }
+    const url = URL.createObjectURL(fileQuery.data)
+    setFileUrl(url)
+    return () => URL.revokeObjectURL(url)
+  }, [fileQuery.data])
+
+  if (!requested) {
+    return (
+      <button
+        type="button"
+        className="inline-flex min-h-10 items-center gap-2 text-sm font-bold text-forest-800 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600"
+        onClick={() => setRequested(true)}
+      >
+        View file <ExternalLink className="h-4 w-4" aria-hidden="true" />
+      </button>
+    )
+  }
+  if (fileQuery.isLoading) {
+    return (
+      <span role="status" className="text-sm text-slate-600">
+        Loading file…
+      </span>
+    )
+  }
+  if (fileQuery.error) {
+    return (
+      <p role="alert" className="text-sm text-red-700">
+        Unable to load this document.
+      </p>
+    )
+  }
+  return fileUrl ? (
+    <a
+      href={fileUrl}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex min-h-10 items-center gap-2 text-sm font-bold text-forest-800 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600"
+    >
+      View file <ExternalLink className="h-4 w-4" aria-hidden="true" />
+    </a>
+  ) : null
+}
+
 export default function StateAdminApplicationPage() {
   const { id } = useParams()
+  const user = useAuthStore((state) => state.user)
+  const isSuperAdmin = user?.role === 'super_admin'
+  const basePath = isSuperAdmin ? '/super-admin/application-review' : '/state-admin/applications'
   const queryClient = useQueryClient()
   const [decision, setDecision] = useState('')
   const [remark, setRemark] = useState('')
@@ -38,13 +104,39 @@ export default function StateAdminApplicationPage() {
     queryFn: () => fetchStateApplication(id),
   })
   const decisionMutation = useMutation({
-    mutationFn: (values) => decideStateApplication(id, values),
+    mutationFn: (values) =>
+      isSuperAdmin
+        ? overrideStateApplicationDecision(id, values)
+        : decideStateApplication(id, values),
     onSuccess: async (result) => {
-      setSuccess(`Application ${result.applicationNo} was ${result.status.replace('state_', '')}.`)
+      setSuccess(
+        isSuperAdmin
+          ? `Super Admin changed application ${result.applicationNo} to ${result.status.replace('state_', '')}. ITDA must release the updated decision to the student.`
+          : `Application ${result.applicationNo} was ${result.status.replace('state_', '')}. ITDA must release the decision to the student.`,
+      )
       setFormError('')
+      queryClient.setQueryData(['state-admin', 'application', id], (current) =>
+        current
+          ? {
+              ...current,
+              status: result.status,
+              decisionAt: result.decisionAt,
+              statusHistory: [
+                ...(current.statusHistory || []),
+                {
+                  status: result.status,
+                  by: { fullName: user?.name || 'State Admin', role: user?.role },
+                  at: result.decisionAt,
+                  remark: result.remark,
+                },
+              ],
+            }
+          : current,
+      )
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['state-admin', 'application', id] }),
         queryClient.invalidateQueries({ queryKey: ['state-admin', 'applications'] }),
+        queryClient.invalidateQueries({ queryKey: ['state-admin', 'review-summary'] }),
         queryClient.invalidateQueries({ queryKey: ['state-admin', 'overview'] }),
         queryClient.invalidateQueries({ queryKey: ['state-admin', 'district-report'] }),
       ])
@@ -53,6 +145,9 @@ export default function StateAdminApplicationPage() {
   const application = applicationQuery.data
   const student = application?.studentId
   const profile = application?.studentProfile
+  const isFinalDecision = ['state_approved', 'state_rejected'].includes(application?.status)
+  const canDecide = !isSuperAdmin && application?.status === 'itda_verified'
+  const canOverride = isSuperAdmin && isFinalDecision
 
   const submitDecision = async (event) => {
     event.preventDefault()
@@ -62,8 +157,12 @@ export default function StateAdminApplicationPage() {
       setFormError('Choose approve or reject.')
       return
     }
-    if (decision === 'reject' && !remark.trim()) {
-      setFormError('A remark is required when rejecting an application.')
+    if ((decision === 'reject' || isSuperAdmin) && !remark.trim()) {
+      setFormError(
+        isSuperAdmin
+          ? 'A reason is required for every Super Admin override.'
+          : 'A remark is required when rejecting an application.',
+      )
       return
     }
     try {
@@ -85,10 +184,14 @@ export default function StateAdminApplicationPage() {
     <>
       <PageHeading
         title={application?.applicationNo || 'Application details'}
-        description="Review the student profile, submitted documents, and ITDA verification before making a State decision."
+        description={
+          isSuperAdmin
+            ? 'Monitor the student profile, verified documents, ITDA review, State decision, and audit history. Super Admin decision overrides require a reason.'
+            : 'Review the student profile, eligibility, submitted documents, and ITDA verification before making a State decision.'
+        }
         action={
           <Link
-            to="/state-admin/applications"
+            to={basePath}
             className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 hover:bg-slate-50"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -109,6 +212,9 @@ export default function StateAdminApplicationPage() {
                   ['District', detailValue(application.districtId)],
                   ['ITDA', detailValue(application.itdaId)],
                   ['Submitted', displayDate(application.createdAt)],
+                  ['Forwarded by ITDA', displayDate(application.forwardedAt)],
+                  ['State decision date', displayDate(application.decisionAt)],
+                  ['Auto-forwarded', application.autoDecided ? 'Yes' : 'No'],
                 ].map(([label, value]) => (
                   <div key={label}>
                     <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">
@@ -120,6 +226,51 @@ export default function StateAdminApplicationPage() {
                   </div>
                 ))}
               </dl>
+            </Panel>
+
+            <Panel title="Eligibility information">
+              {application.schemeId?.eligibility ? (
+                <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                  {[
+                    [
+                      'Eligible age range',
+                      application.schemeId.eligibility.ageRange?.min !== undefined ||
+                      application.schemeId.eligibility.ageRange?.max !== undefined
+                        ? `${application.schemeId.eligibility.ageRange?.min ?? '—'}–${application.schemeId.eligibility.ageRange?.max ?? '—'} years`
+                        : 'Not specified',
+                    ],
+                    [
+                      'Eligible categories',
+                      application.schemeId.eligibility.categories?.length
+                        ? application.schemeId.eligibility.categories.join(', ')
+                        : 'All categories',
+                    ],
+                    [
+                      'Education requirements',
+                      application.schemeId.eligibility.education?.length
+                        ? application.schemeId.eligibility.education.join(', ')
+                        : 'Not specified',
+                    ],
+                    [
+                      'Applicant category',
+                      profile?.category || student?.category || 'Not provided',
+                    ],
+                    [
+                      'Applicant education',
+                      profile?.education || student?.qualification || 'Not provided',
+                    ],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                        {label}
+                      </dt>
+                      <dd className="mt-1 break-words text-sm text-slate-900">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <EmptyState>Eligibility information is unavailable for this scheme.</EmptyState>
+              )}
             </Panel>
 
             <Panel title="Student profile">
@@ -178,7 +329,7 @@ export default function StateAdminApplicationPage() {
                           {document.remark ? ` · ${document.remark}` : ''}
                         </p>
                       </div>
-                      {document.fileUrl && (
+                      {document.fileUrl ? (
                         <a
                           href={document.fileUrl}
                           target="_blank"
@@ -187,7 +338,9 @@ export default function StateAdminApplicationPage() {
                         >
                           View file <ExternalLink className="h-4 w-4" aria-hidden="true" />
                         </a>
-                      )}
+                      ) : document.hasFile ? (
+                        <PrivateDocumentLink document={document} />
+                      ) : null}
                     </li>
                   ))}
                 </ul>
@@ -248,7 +401,7 @@ export default function StateAdminApplicationPage() {
             </Panel>
           </div>
 
-          <Panel title="State decision">
+          <Panel title={isSuperAdmin ? 'Super Admin oversight' : 'State decision'}>
             <p className="mb-4 text-sm text-slate-600">
               Current status:{' '}
               <span className="font-bold capitalize text-slate-900">
@@ -265,10 +418,10 @@ export default function StateAdminApplicationPage() {
                 {formError}
               </p>
             )}
-            {application.status === 'itda_verified' ? (
+            {canDecide || canOverride ? (
               <form className="space-y-4" onSubmit={submitDecision}>
                 <label className={labelClass}>
-                  Decision
+                  {canOverride ? 'Override State decision' : 'Decision'}
                   <select
                     className={inputClass}
                     value={decision}
@@ -281,24 +434,50 @@ export default function StateAdminApplicationPage() {
                   </select>
                 </label>
                 <label className={labelClass}>
-                  Remark {decision === 'reject' ? '(required)' : '(optional)'}
+                  {canOverride
+                    ? 'Reason (required)'
+                    : `Remark ${decision === 'reject' ? '(required)' : '(optional)'}`}
                   <textarea
                     className={`${inputClass} min-h-32 py-3`}
                     maxLength={3000}
                     value={remark}
                     onChange={(event) => setRemark(event.target.value)}
-                    placeholder="Add a decision note"
-                    required={decision === 'reject'}
+                    placeholder={
+                      canOverride
+                        ? 'Explain why the State decision is being changed'
+                        : 'Add a decision note'
+                    }
+                    required={canOverride || decision === 'reject'}
                   />
                 </label>
+                {canOverride && (
+                  <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+                    The override is recorded in the audit history. ITDA must release the changed
+                    result to the student.
+                  </p>
+                )}
                 <button
                   type="submit"
                   disabled={decisionMutation.isPending || !decision}
                   className="min-h-11 w-full rounded-xl bg-forest-800 px-4 text-sm font-bold text-white hover:bg-forest-900 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {decisionMutation.isPending ? 'Saving decision…' : 'Submit decision'}
+                  {decisionMutation.isPending
+                    ? 'Saving decision…'
+                    : canOverride
+                      ? 'Save audited override'
+                      : 'Submit decision'}
                 </button>
               </form>
+            ) : isSuperAdmin ? (
+              <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
+                Super Admin monitoring is available for every stage. Decision overrides are enabled
+                only after the State Admin has approved or rejected the application.
+              </p>
+            ) : isFinalDecision ? (
+              <p className="rounded-xl bg-forest-50 p-4 text-sm text-forest-900">
+                The State decision is recorded and has returned to ITDA for notification release to
+                the student.
+              </p>
             ) : (
               <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
                 A State decision is available only after the ITDA verifies the application.

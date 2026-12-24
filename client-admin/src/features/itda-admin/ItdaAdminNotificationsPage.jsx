@@ -38,7 +38,9 @@ export default function ItdaAdminNotificationsPage() {
         message: message.trim(),
         ...(scope === 'scheme_applicants' ? { schemeId } : {}),
       })
-      setSuccess(`Notification sent to ${result.recipientCount.toLocaleString()} student(s).`)
+      setSuccess(
+        `In-app notification sent to ${result.recipientCount.toLocaleString()} student(s).`,
+      )
       setTitle('')
       setMessage('')
     } catch (error) {
@@ -52,6 +54,10 @@ export default function ItdaAdminNotificationsPage() {
         title="Local notifications"
         description="Send an announcement to verified students in your ITDA, or target applicants to a scheme handled by your ITDA."
       />
+      <p className="max-w-3xl rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-muted">
+        Students receive an in-app notification. Email, SMS, and WhatsApp are also attempted only
+        when each student has opted in and the channel is configured on the server.
+      </p>
       <ErrorNotice error={schemes.error} onRetry={() => schemes.refetch()} />
       {schemes.isLoading ? (
         <Panel>

@@ -6,7 +6,11 @@ import { Button } from '../../components/ui'
 import { useAuthStore } from '../../app/store'
 import { fetchSavedOpportunities, removeSavedOpportunity, saveOpportunity } from './api'
 
-export default function SavedOpportunityButton({ opportunityId, compact = false }) {
+export default function SavedOpportunityButton({
+  opportunityId,
+  compact = false,
+  isClosed = false,
+}) {
   const { t } = useTranslation()
   const user = useAuthStore((state) => state.user)
   const queryClient = useQueryClient()
@@ -24,6 +28,8 @@ export default function SavedOpportunityButton({ opportunityId, compact = false 
       queryClient.invalidateQueries({ queryKey: ['youth', 'dashboard'] })
     },
   })
+
+  if (isClosed && (!user || !saved)) return null
 
   if (!user) {
     return (

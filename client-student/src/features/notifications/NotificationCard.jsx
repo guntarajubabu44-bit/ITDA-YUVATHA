@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Bell, Check, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { notificationCategory } from './notificationCategory'
 
 function dateLabel(date, locale) {
   const parsed = new Date(date)
@@ -11,9 +12,7 @@ function dateLabel(date, locale) {
 
 export default function NotificationCard({ notification, onRead, onUnread, onDelete }) {
   const { t, i18n } = useTranslation()
-  const category = ['training', 'job', 'exam'].includes(notification.type)
-    ? notification.type
-    : 'alert'
+  const category = notificationCategory(notification.type)
   const deadline = notification.deadline
     ? new Date(
         notification.deadline.length === 10
@@ -74,9 +73,9 @@ export default function NotificationCard({ notification, onRead, onUnread, onDel
             </time>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            {notification.opportunityId && (
+            {notification.opportunityId && notification.eligible !== false && (
               <Link
-                to={`/opportunities/${encodeURIComponent(notification.opportunityId)}`}
+                to={`/schemes/${encodeURIComponent(notification.opportunityId)}`}
                 className="inline-flex min-h-11 items-center rounded-xl bg-forest-600 px-4 text-sm font-semibold text-white hover:bg-forest-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2"
               >
                 {t('notifications.apply')}

@@ -184,7 +184,7 @@ describe('youth targeting', () => {
     )
   })
 
-  it('targets Census 2011 Nellore villages without inventing panchayat records', async () => {
+  it('targets bundled 2025 Nellore villages without requiring database records', async () => {
     const nellore = itdas.find((itda) => itda.id === 'nellore')
     const firstMandal = nellore.mandals[0]
     const firstVillage = firstMandal.villages[0]
@@ -204,7 +204,11 @@ describe('youth targeting', () => {
     assert.equal(target.mandalId, firstMandal.id)
     assert.equal(target.villageId, firstVillage.id)
     assert.equal(target.villageIds[0], firstVillage.id)
-    assert.deepEqual(buildYouthTargetFilter(target).$and[0], {
+    const filter = buildYouthTargetFilter(target)
+    assert.deepEqual(filter.itdaId, { $in: ['nellore'] })
+    assert.ok(filter.$and.some((clause) => clause.$or.some((entry) => entry.mandalId)))
+    assert.ok(filter.$and.some((clause) => clause.$or.some((entry) => entry.villageId)))
+    assert.deepEqual(filter.$and[0], {
       $or: [
         { mandalId: { $in: [firstMandal.id] } },
         { 'censusLocation.mandalCode': { $in: [firstMandal.id] } },

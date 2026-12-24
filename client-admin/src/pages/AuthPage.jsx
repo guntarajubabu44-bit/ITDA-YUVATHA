@@ -18,8 +18,12 @@ import SearchableLocationSelect from '../features/itda/SearchableLocationSelect'
 import { signInAsDemoYouth } from '../features/youth/api'
 import { USE_MOCK_API } from '../services/runtimeConfig'
 
-function isValidMobile(value) {
-  const digits = value.replace(/\D/g, '')
+function isValidAdminIdentifier(value) {
+  const identifier = value.trim()
+  if (!identifier) return false
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) return true
+  if (/^[A-Za-z0-9][A-Za-z0-9-]{2,31}$/.test(identifier)) return true
+  const digits = identifier.replace(/\D/g, '')
   const nationalNumber = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits
   return /^[6-9]\d{9}$/.test(nationalNumber)
 }
@@ -56,7 +60,7 @@ function locationName(location, language) {
 
 export default function AuthPage() {
   const { t, i18n } = useTranslation()
-  const { pathname, search } = useLocation()
+  const { pathname, search, state: locationState } = useLocation()
   const navigate = useNavigate()
   const setSession = useAuthStore((state) => state.setSession)
   const isRegister = pathname === '/register'
@@ -176,7 +180,10 @@ export default function AuthPage() {
         return
       }
 
-      const { data } = await api.post('/admin-auth/login', adminForm)
+      const { data } = await api.post('/admin-auth/login', {
+        identifier: adminForm.mobile.trim(),
+        password: adminForm.password,
+      })
       if (data?.requiresTwoFactor && data.challengeToken) {
         const nextChallenge = {
           challengeToken: data.challengeToken,
@@ -342,7 +349,9 @@ export default function AuthPage() {
   if (challenge) {
     return (
       <main className="container-page relative flex min-h-[65vh] items-center justify-center py-10">
-        <div className="absolute right-4 top-4 z-10"><LanguageToggle /></div>
+        <div className="absolute right-4 top-4 z-10">
+          <LanguageToggle />
+        </div>
         <Card className="w-full max-w-lg p-6 sm:p-8">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-forest-100 text-forest-700">
             <ShieldCheck className="h-6 w-6" aria-hidden="true" />
@@ -421,7 +430,9 @@ export default function AuthPage() {
   if (isAdminActivation) {
     return (
       <main className="container-page relative flex min-h-[65vh] items-center justify-center py-10">
-        <div className="absolute right-4 top-4 z-10"><LanguageToggle /></div>
+        <div className="absolute right-4 top-4 z-10">
+          <LanguageToggle />
+        </div>
         <Card className="w-full max-w-lg p-6 sm:p-8">
           <h1 className="text-2xl font-extrabold text-ink">{t('auth.activateTitle')}</h1>
           <p
@@ -444,7 +455,9 @@ export default function AuthPage() {
   if (isAdminLogin || isSuperAdminLogin) {
     return (
       <main className="container-page relative flex min-h-[65vh] items-center justify-center py-10">
-        <div className="absolute right-4 top-4 z-10"><LanguageToggle /></div>
+        <div className="absolute right-4 top-4 z-10">
+          <LanguageToggle />
+        </div>
         <Card className="w-full max-w-lg p-6 sm:p-8">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-forest-100 text-forest-700">
             <ShieldCheck className="h-6 w-6" aria-hidden="true" />
@@ -457,6 +470,14 @@ export default function AuthPage() {
               ? 'Sign in to the Yuvatha super admin dashboard.'
               : t('auth.adminDescription')}
           </p>
+          {locationState?.reason === 'timeout' && (
+            <p
+              role="status"
+              className="mt-4 rounded-xl border border-saffron-200 bg-saffron-50 p-3 text-sm leading-6 text-saffron-800"
+            >
+              {t('workspace.timedOut')}
+            </p>
+          )}
           {USE_MOCK_API ? (
             <p className="mt-4 rounded-xl border border-saffron-200 bg-saffron-50 p-3 text-sm leading-6 text-saffron-800">
               {t('auth.demoNotice')}
@@ -496,8 +517,8 @@ export default function AuthPage() {
           ) : (
             <div className="mt-5 space-y-4">
               <Input
-                label={t('auth.mobile')}
-                type="tel"
+                label="Mobile, email, or Login ID"
+                type="text"
                 value={adminForm.mobile}
                 onChange={(event) =>
                   setAdminForm((current) => ({ ...current, mobile: event.target.value }))
@@ -544,7 +565,7 @@ export default function AuthPage() {
               !USE_MOCK_API &&
               (adminMfa
                 ? !/^\d{6}$/.test(adminMfaCode)
-                : !isValidMobile(adminForm.mobile) || adminForm.password.length < 12)
+                : !isValidAdminIdentifier(adminForm.mobile) || adminForm.password.length < 12)
             }
             onClick={adminMfa ? verifyAdminMfa : loginAsAdmin}
           >
@@ -675,7 +696,9 @@ export default function AuthPage() {
     )
     return (
       <main className="container-page relative flex min-h-[65vh] items-center justify-center py-10">
-        <div className="absolute right-4 top-4 z-10"><LanguageToggle /></div>
+        <div className="absolute right-4 top-4 z-10">
+          <LanguageToggle />
+        </div>
         <Card className="w-full max-w-2xl p-5 sm:p-8">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-forest-100 text-forest-700">
             <Leaf className="h-6 w-6" aria-hidden="true" />
@@ -894,7 +917,9 @@ export default function AuthPage() {
 
   return (
     <main className="container-page relative flex min-h-[65vh] items-center justify-center py-12">
-      <div className="absolute right-4 top-4 z-10"><LanguageToggle /></div>
+      <div className="absolute right-4 top-4 z-10">
+        <LanguageToggle />
+      </div>
       <Card className="w-full max-w-lg p-7 sm:p-10">
         <span className="grid h-12 w-12 place-items-center rounded-2xl bg-forest-100 text-forest-700">
           <Leaf className="h-6 w-6" aria-hidden="true" />

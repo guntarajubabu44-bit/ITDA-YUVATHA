@@ -1,0 +1,30 @@
+name: Update visual baselines
+
+# Regenerates the linux screenshots that the "visual" CI job compares against. Run it on a branch
+# after an intended visual change (or once, to create the linux set), download the
+# visual-baselines artifact, review every image, and commit it to
+# client-student/e2e/visual/__screenshots__/linux/. See docs/runbook.md#visual-baselines.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    container:
+      # Keep in step with the "visual" job in ci-deploy.yml and @playwright/test in package-lock.
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm run test:visual:update -w @yuvatha/client-student
+        env:
+          HOME: /root
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visual-baselines
+          path: client-student/e2e/visual/__screenshots__/linux/
+          retention-days: 14

@@ -1,0 +1,16 @@
+{
+  "apps": {
+    "client-student": {
+      "initialJsKiB": 160,
+      "initialCssKiB": 14,
+      "largestChunkKiB": 45,
+      "publicImageKiB": 100
+    },
+    "client-admin": {
+      "initialJsKiB": 160,
+      "initialCssKiB": 14,
+      "largestChunkKiB": 300,
+      "publicImageKiB": 100
+    }
+  }
+}

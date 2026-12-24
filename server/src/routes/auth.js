@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt'
 import { rateLimit } from 'express-rate-limit'
 import mongoose from 'mongoose'
 import User from '../models/User.js'
+import StudentProfile from '../models/StudentProfile.js'
 import OtpChallenge from '../models/OtpChallenge.js'
 import { config } from '../config/env.js'
 import { createMsg91Client } from '../services/msg91.js'
@@ -12,6 +13,8 @@ import { requireCsrf } from '../middleware/csrf.js'
 import { resolveLocationSelection } from '../services/locations.js'
 import { validateLogin } from '../validators/auth.js'
 import { issueSession, rotateSession, revokeSession } from '../services/authSessions.js'
+import { isYouthProfileComplete } from '../services/youthProfile.js'
+import { publishStudentRegistered } from '../realtime/index.js'
 import {
   calculateAge,
   generateOtp,
@@ -35,6 +38,7 @@ const loginLimiter = rateLimit({
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { message: 'Too many login attempts. Try again in 15 minutes.' },
+  skip: () => config.loadTestMode,
 })
 const otpLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -42,6 +46,7 @@ const otpLimiter = rateLimit({
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { message: 'Too many OTP requests or attempts. Try again later.' },
+  skip: () => config.loadTestMode,
 })
 const dummyPasswordHash = bcrypt.hash('not-a-valid-yuvatha-account-password', 12)
 
@@ -163,11 +168,12 @@ router.post('/register', otpLimiter, async (request, response, next) => {
     const requestedItda = String(request.body.itdaCode || itdaId || '').trim()
     const itda = itdas.find((entry) => entry.id === requestedItda || entry.slug === requestedItda)
     const legacyMandal = itda?.mandals.find((entry) => entry.id === String(mandalId || '').trim())
+    const email =
+      typeof request.body.email === 'string' ? request.body.email.trim().toLowerCase() : undefined
     const validEmail =
       request.body.email === undefined ||
-      request.body.email === '' ||
       (typeof request.body.email === 'string' &&
-        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(request.body.email.trim()))
+        (!email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))
     if (
       !mobile ||
       typeof fullName !== 'string' ||
@@ -264,14 +270,17 @@ router.post('/register', otpLimiter, async (request, response, next) => {
       censusLocation.villageRecordId = village.id
       censusLocation.villageCode = village.censusCode || village.lgdCode || village.id
     }
-    if (await User.exists({ mobile }))
-      return response.status(409).json({ message: 'An account already uses this mobile number.' })
+    const duplicateQuery = [{ mobile }]
+    if (email) duplicateQuery.push({ email })
+    if (await User.exists({ $or: duplicateQuery }))
+      return response
+        .status(409)
+        .json({ message: 'An account already uses this mobile number or email address.' })
 
     const user = await User.create({
       fullName: fullName.trim(),
       mobile,
-      email:
-        typeof request.body.email === 'string' ? request.body.email.trim() || undefined : undefined,
+      email: email || undefined,
       passwordHash: await bcrypt.hash(password, 12),
       role: 'student',
       isVerified: false,
@@ -438,7 +447,12 @@ router.post('/otp/verify', requireCsrf, otpLimiter, async (request, response, ne
         .json({ message: 'This verification code has expired or was used.' })
     }
     if (challenge.purpose === 'register') user.isVerified = true
-    return response.json(await issueSession(user, response, 'student'))
+
+    const session = await issueSession(user, response, 'student')
+    const profile = await StudentProfile.findOne({ userId: user._id }).lean()
+    session.user.profileComplete = isYouthProfileComplete(user, profile)
+    if (challenge.purpose === 'register') await publishStudentRegistered(request, user)
+    return response.json(session)
   } catch (error) {
     return next(error)
   }

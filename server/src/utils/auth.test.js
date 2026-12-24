@@ -1,12 +1,24 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { calculateAge, normalizeLoginIdentifier, normalizeMobile } from './auth.js'
+import {
+  calculateAge,
+  normalizeAdminMobile,
+  normalizeLoginIdentifier,
+  normalizeMobile,
+} from './auth.js'
 
 describe('authentication input helpers', () => {
   it('normalizes ten digit and +91 mobile numbers', () => {
     assert.equal(normalizeMobile('9876543210'), '+919876543210')
     assert.equal(normalizeMobile('+91 98765 43210'), '+919876543210')
     assert.equal(normalizeMobile('12345'), null)
+  })
+
+  it('accepts valid international E.164 mobile numbers for administrator accounts', () => {
+    assert.equal(normalizeAdminMobile('+1 (202) 555-0123'), '+12025550123')
+    assert.equal(normalizeAdminMobile('9876543210'), '+919876543210')
+    assert.equal(normalizeAdminMobile('2025550123'), null)
+    assert.equal(normalizeAdminMobile('+0123456789'), null)
   })
 
   it('normalizes mobile or email login identifiers', () => {

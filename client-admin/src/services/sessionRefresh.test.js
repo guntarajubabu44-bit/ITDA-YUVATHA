@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { withAdminSessionRefreshLock } from './sessionRefresh'
+import {
+  adminAuthenticationErrorMessage,
+  isAdminAuthenticationRequest,
+  shouldRefreshAdminSession,
+  withAdminSessionRefreshLock,
+} from './sessionRefresh'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -13,7 +18,9 @@ describe('withAdminSessionRefreshLock', () => {
     const request = vi.fn(async (_name, callback) => {
       const previous = tail
       let release
-      tail = new Promise((resolve) => { release = resolve })
+      tail = new Promise((resolve) => {
+        release = resolve
+      })
       await previous
       try {
         return await callback()
@@ -48,5 +55,36 @@ describe('withAdminSessionRefreshLock', () => {
 
     await expect(withAdminSessionRefreshLock(refresh)).resolves.toBe('refreshed')
     expect(refresh).toHaveBeenCalledOnce()
+  })
+})
+
+describe('admin authentication error handling', () => {
+  it('does not refresh after failed login or two-factor authentication requests', () => {
+    expect(
+      shouldRefreshAdminSession({
+        config: { url: '/admin-auth/login' },
+        response: { status: 401 },
+      }),
+    ).toBe(false)
+    expect(isAdminAuthenticationRequest('/api/admin-auth/2fa/verify')).toBe(true)
+  })
+
+  it('still refreshes expired sessions for protected API requests', () => {
+    expect(
+      shouldRefreshAdminSession({
+        config: { url: '/itda/overview' },
+        response: { status: 401 },
+      }),
+    ).toBe(true)
+  })
+
+  it('reads the safe sign-in reason from the API error response', () => {
+    expect(
+      adminAuthenticationErrorMessage({
+        response: {
+          data: { success: false, message: 'The administrator credentials are incorrect.' },
+        },
+      }),
+    ).toBe('The administrator credentials are incorrect.')
   })
 })

@@ -402,10 +402,10 @@ export default function SuperAdminLocationsPage() {
       type === 'states'
         ? deleteSuperState(id)
         : type === 'districts'
-        ? deleteSuperDistrict(id)
-        : type === 'itdas'
-          ? deleteSuperItda(id)
-          : deleteSuperMandal(id),
+          ? deleteSuperDistrict(id)
+          : type === 'itdas'
+            ? deleteSuperItda(id)
+            : deleteSuperMandal(id),
     onSuccess: () => {
       setFeedback('Location record deleted.')
       refresh()
@@ -416,26 +416,26 @@ export default function SuperAdminLocationsPage() {
     tab === 'states'
       ? statesQuery.data?.items || []
       : tab === 'districts'
-      ? districtsQuery.data?.items || []
-      : tab === 'itdas'
-        ? itdasQuery.data?.items || []
-        : mandalsQuery.data?.items || []
+        ? districtsQuery.data?.items || []
+        : tab === 'itdas'
+          ? itdasQuery.data?.items || []
+          : mandalsQuery.data?.items || []
   const loading =
     tab === 'states'
       ? statesQuery.isLoading
       : tab === 'districts'
-      ? districtsQuery.isLoading
-      : tab === 'itdas'
-        ? itdasQuery.isLoading
-        : mandalsQuery.isLoading
+        ? districtsQuery.isLoading
+        : tab === 'itdas'
+          ? itdasQuery.isLoading
+          : mandalsQuery.isLoading
   const error =
     tab === 'states'
       ? statesQuery.error
       : tab === 'districts'
-      ? districtsQuery.error
-      : tab === 'itdas'
-        ? itdasQuery.error
-        : mandalsQuery.error
+        ? districtsQuery.error
+        : tab === 'itdas'
+          ? itdasQuery.error
+          : mandalsQuery.error
 
   return (
     <div>
@@ -505,10 +505,10 @@ export default function SuperAdminLocationsPage() {
           tab === 'states'
             ? 'State directory'
             : tab === 'districts'
-            ? 'District directory'
-            : tab === 'itdas'
-              ? 'ITDA area directory'
-              : 'Mandal-to-ITDA mapping'
+              ? 'District directory'
+              : tab === 'itdas'
+                ? 'ITDA area directory'
+                : 'Mandal-to-ITDA mapping'
         }
       >
         {loading ? (
@@ -521,10 +521,10 @@ export default function SuperAdminLocationsPage() {
               tab === 'states'
                 ? ['State', 'Code', 'Status', 'Actions']
                 : tab === 'districts'
-                ? ['District', 'Code', 'State', 'Status', 'Actions']
-                : tab === 'itdas'
-                  ? ['ITDA area', 'Code', 'District', 'Headquarters', 'Status', 'Actions']
-                  : ['Mandal', 'Code', 'District', 'Mapped ITDA', 'Actions']
+                  ? ['District', 'Code', 'State', 'Status', 'Actions']
+                  : tab === 'itdas'
+                    ? ['ITDA area', 'Code', 'District', 'Headquarters', 'Status', 'Actions']
+                    : ['Mandal', 'Code', 'District', 'Mapped ITDA', 'Actions']
             }
           >
             {records.map((item) => (

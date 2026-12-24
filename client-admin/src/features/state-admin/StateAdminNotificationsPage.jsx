@@ -48,7 +48,9 @@ export default function StateAdminNotificationsPage() {
         message: message.trim(),
         ...target,
       })
-      setSuccess(`Notification sent to ${result.recipientCount.toLocaleString()} student(s).`)
+      setSuccess(
+        `In-app notification sent to ${result.recipientCount.toLocaleString()} student(s).`,
+      )
       setTitle('')
       setMessage('')
     } catch (error) {
@@ -62,6 +64,10 @@ export default function StateAdminNotificationsPage() {
         title="Notifications"
         description="Send an announcement to verified students across your state, to one district, or to applicants of a scheme."
       />
+      <p className="max-w-3xl rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-muted">
+        Students receive an in-app notification. Email, SMS, and WhatsApp are also attempted only
+        when each student has opted in and the channel is configured on the server.
+      </p>
       <ErrorNotice
         error={districts.error || schemes.error}
         onRetry={() => {

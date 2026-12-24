@@ -563,7 +563,10 @@ export function Toast({ title, children, variant = 'success', onDismiss }) {
   )
 }
 
-export function EmptyState({ title, children, action }) {
+// headingLevel: these states usually sit right under the page <h1>, so they default to <h2>.
+// Pass 3 (or lower) when one is nested inside a section that has its own <h2>.
+export function EmptyState({ title, children, action, headingLevel = 2 }) {
+  const Heading = `h${headingLevel}`
   return (
     <div className="rounded-3xl border border-dashed border-forest-200 bg-forest-50/60 px-6 py-10 text-center">
       <span
@@ -572,15 +575,16 @@ export function EmptyState({ title, children, action }) {
       >
         <Info className="h-5 w-5" />
       </span>
-      <h3 className="mt-4 text-lg font-bold text-ink">{title}</h3>
+      <Heading className="mt-4 text-lg font-bold text-ink">{title}</Heading>
       <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">{children}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>
   )
 }
 
-export function ErrorState({ title, children, onRetry }) {
+export function ErrorState({ title, children, onRetry, headingLevel = 2 }) {
   const { t } = useTranslation()
+  const Heading = `h${headingLevel}`
   return (
     <div role="alert" className="rounded-3xl border border-red-200 bg-red-50 px-6 py-8 text-center">
       <span
@@ -589,7 +593,7 @@ export function ErrorState({ title, children, onRetry }) {
       >
         <AlertCircle className="h-6 w-6" />
       </span>
-      <h3 className="mt-4 text-lg font-bold text-ink">{title}</h3>
+      <Heading className="mt-4 text-lg font-bold text-ink">{title}</Heading>
       <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">{children}</p>
       {onRetry && (
         <Button variant="outline" className="mt-5" onClick={onRetry}>

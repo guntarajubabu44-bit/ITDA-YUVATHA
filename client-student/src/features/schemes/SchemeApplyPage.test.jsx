@@ -60,7 +60,7 @@ describe('scheme application flow', () => {
     )
 
     const file = new File(['%PDF-1.7 sample'], 'education.pdf', { type: 'application/pdf' })
-    await user.upload(await screen.findByLabelText('Education certificate'), file)
+    await user.upload(await screen.findByLabelText(/Education certificate/), file)
     await user.click(screen.getByRole('button', { name: 'Review application' }))
     expect(await screen.findByText('Education certificate')).toBeInTheDocument()
 

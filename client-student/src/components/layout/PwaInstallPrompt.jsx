@@ -47,9 +47,15 @@ export default function PwaInstallPrompt() {
 
   if (!installEvent) return null
 
+  // Chrome fires beforeinstallprompt after the page has painted. A banner inserted above the
+  // content pushed the whole page down (CLS 0.33 on first visits), so it floats instead:
+  // above the mobile bottom navigation and the assistant button, bottom-left on desktop.
   return (
-    <aside aria-label={t('pwa.installTitle')} className="border-b border-forest-100 bg-forest-50">
-      <div className="container-page flex flex-wrap items-center justify-between gap-3 py-3">
+    <aside
+      aria-label={t('pwa.installTitle')}
+      className="fixed inset-x-3 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-40 rounded-2xl border border-forest-100 bg-forest-50 shadow-xl lg:bottom-6 lg:left-6 lg:right-auto lg:max-w-md"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0 flex-1">
           <p className="font-bold text-forest-900">{t('pwa.installTitle')}</p>
           <p className="text-sm text-muted">

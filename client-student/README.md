@@ -26,6 +26,52 @@ Open the local URL printed by Vite. The development API uses MSW sample response
 
 Routes are lazy-loaded. UI copy is translated in Telugu and English; the language selection persists in local storage. All directory records displayed by the UI come from the API.
 
+## Redesigned student UI (feature flag)
+
+A redesigned student experience lives in `src/next/`, built on `@yuvatha/ui` and the existing
+endpoints. The classic UI in `src/app/router.jsx` is unchanged. Each UI is a separate lazy chunk.
+
+Choosing the UI, in order of precedence:
+
+1. `?ui=next` or `?ui=classic` in the URL (remembered on the device in `localStorage`, key
+   `yuvatha-student-ui`). The redesigned footer also has a "Use the old design" button.
+2. The choice remembered on the device.
+3. `VITE_STUDENT_UI=next` at build time. The default is `classic`.
+
+What it includes:
+
+- `/` — hero, a logged-out Scheme Finder (five questions; calls `GET /api/schemes` and
+  `GET /api/student/locations/districts`, evaluates eligibility in the browser with
+  `@yuvatha/shared/eligibility`, and shows the match percentage and what is missing), a
+  closing-soon strip, how it works, FAQ and helpline (`VITE_HELPLINE_NUMBER`; without it, the
+  section links to the help form).
+- `/home` — "Your next step", progress trail, matched schemes and latest alerts.
+- `/profile` — five-step wizard with cascading district > mandal > village selects, an optional
+  photo and an error summary. Drafts are saved to IndexedDB as you type. The server validates the
+  whole profile, so it is sent once, from the last step (`PATCH /api/student/profile`).
+- `/schemes` and `/schemes/:id/apply` — eligibility check, one upload per required document,
+  review with a declaration, upload progress, retry, draft resume (files included) and a
+  confirmation with the reference number (`POST /api/student/schemes/:id/applications`).
+- `/applications` and `/applications/:id` — a timeline of `statusHistory` with plain-language
+  explanations, automatic ITDA decisions labelled as such, and re-upload when more information is
+  needed (`POST /api/student/applications/:id/documents`). With one document to fix, choosing the
+  file sends it; with several, they are sent together because the first upload resubmits the
+  application.
+- `/alerts` — notifications with mark as read.
+- Sign-in, registration (OTP) and help reuse the existing pages.
+
+Languages: English is complete; Telugu and Hindi are scaffolded in `src/next/locales/` and fall
+back to English. The redesigned UI starts in English; the classic UI keeps its Telugu default.
+
+Offline and install: drafts are stored per student in IndexedDB and cleared on sign-out; an
+offline banner appears when the connection drops; an "Install app" button appears when the browser
+offers installation. A trusted-device sign-in option was not added because the server has no such
+setting.
+
+Checks for this UI: `npx vitest run src/next src/services/uiFlag.test.js` and
+`npx playwright test e2e/next-flows.spec.js` (set `PLAYWRIGHT_CHANNEL=chrome` or `msedge` to use
+an installed browser instead of the downloaded Chromium).
+
 ## Mock API and backend contract
 
 Feature API modules call the shared Axios client. MSW intercepts those requests only in development when `VITE_USE_MOCK_API=true`; production builds always use the configured API. Sample opportunities, stats, and ITDAs are marked as demo data; verify notices with the responsible office. The worker is `public/mockServiceWorker.js`.

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Upload } from 'lucide-react'
 import { Link, Navigate, useParams } from 'react-router-dom'
@@ -27,6 +27,13 @@ export default function SchemeApplyPage() {
   const [fileErrors, setFileErrors] = useState({})
   const [step, setStep] = useState('upload')
   const [application, setApplication] = useState(null)
+
+  useEffect(() => {
+    setFiles({})
+    setFileErrors({})
+    setStep('upload')
+    setApplication(null)
+  }, [id])
   const schemeQuery = useQuery({ queryKey: ['scheme', id], queryFn: () => fetchScheme(id) })
   const profileQuery = useQuery({
     queryKey: ['student', 'profile'],
@@ -204,7 +211,7 @@ export default function SchemeApplyPage() {
                     htmlFor={`scheme-document-${requiredDocuments.indexOf(type)}`}
                     className="block text-sm font-semibold text-ink"
                   >
-                    {type}
+                    {t('schemes.documentType')}: {type}
                   </label>
                   <label className="mt-2 flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-forest-300 bg-forest-50/50 px-4 py-3 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-within:ring-2 focus-within:ring-forest-600">
                     <Upload className="h-5 w-5" aria-hidden="true" />

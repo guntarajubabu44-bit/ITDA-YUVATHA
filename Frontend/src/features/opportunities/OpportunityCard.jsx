@@ -17,9 +17,12 @@ function formatDate(value, language) {
 
 export default function OpportunityCard({ opportunity, compact = false }) {
   const { t, i18n } = useTranslation()
-  const detailPath = opportunity.type === 'training'
-    ? `/trainings/${opportunity.id}`
-    : `/opportunities/${opportunity.id}`
+  // Posted opportunities (jobs, trainings, exams, events) open the student detail view.
+  const detailPath = opportunity.source === 'itda'
+    ? `/opportunities/${encodeURIComponent(opportunity.id)}?source=itda`
+    : opportunity.type === 'training'
+      ? `/trainings/${opportunity.id}`
+      : `/opportunities/${opportunity.id}`
   const statusVariant = opportunity.status === 'closing' ? 'warning' : opportunity.status === 'closed' ? 'danger' : 'success'
 
   return (
@@ -27,6 +30,7 @@ export default function OpportunityCard({ opportunity, compact = false }) {
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline">{t(`opportunities.types.${opportunity.type}`, { defaultValue: t('opportunities.types.training') })}</Badge>
         <Badge variant={statusVariant}>{t(`opportunities.statuses.${opportunity.status}`, { defaultValue: t('opportunities.statuses.open') })}</Badge>
+        {opportunity.application && opportunity.application.status !== 'withdrawn' && <Badge variant="success">{t('opportunities.appliedStatus', { status: t(`youth.statuses.${opportunity.application.status}`, { defaultValue: opportunity.application.status }) })}</Badge>}
         {opportunity.isDemo && <Badge variant="warning">{t('data.sample')}</Badge>}
       </div>
       <h3 className="mt-4 text-lg font-bold leading-7 text-ink">

@@ -81,8 +81,17 @@ export default function SchemeDetailPage() {
         {t('schemes.backToSchemes')}
       </Link>
       <Card className="p-5 sm:p-8">
+        {scheme.bannerUrl && (
+          <img
+            src={scheme.bannerUrl}
+            alt={scheme.title}
+            className="mb-6 max-h-72 w-full rounded-2xl object-cover"
+          />
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline">{scheme.department}</Badge>
+          <Badge variant="outline">{scheme.category?.replaceAll('_', ' ') || 'employment'}</Badge>
+          <Badge variant="outline">{scheme.schemeType || 'government'}</Badge>
           <Badge variant={!hasProfile ? 'outline' : eligibility.eligible ? 'success' : 'danger'}>
             {t(eligibilityLabel)}
           </Badge>
@@ -91,6 +100,23 @@ export default function SchemeDetailPage() {
           {scheme.title}
         </h1>
         <p className="mt-4 whitespace-pre-line leading-7 text-muted">{scheme.description}</p>
+        <div
+          className={`mt-4 rounded-xl border p-3 text-sm leading-6 ${
+            scheme.sourceVerified
+              ? 'border-forest-200 bg-forest-50 text-forest-900'
+              : 'border-saffron-200 bg-saffron-50 text-saffron-900'
+          }`}
+          role="status"
+        >
+          {scheme.sourceVerified
+            ? t('schemes.sourceVerified', {
+                source: scheme.sourceName || scheme.department,
+                date: scheme.sourceCheckedAt
+                  ? formatDate(scheme.sourceCheckedAt, i18n.language)
+                  : '',
+              })
+            : t('schemes.sourceNotVerified')}
+        </div>
         <div className="mt-6 grid gap-3 border-y border-slate-100 py-5 sm:grid-cols-2">
           <p className="flex items-center gap-3 text-sm text-muted">
             <CalendarDays className="h-5 w-5 shrink-0 text-forest-600" aria-hidden="true" />
@@ -99,6 +125,9 @@ export default function SchemeDetailPage() {
               end: formatDate(scheme.endDate, i18n.language),
             })}
           </p>
+          {scheme.targetItda?.name && <p className="text-sm text-muted">ITDA: {scheme.targetItda.name}</p>}
+          {scheme.targetMandal?.name && <p className="text-sm text-muted">Mandal: {scheme.targetMandal.name}</p>}
+          {scheme.availableSeats != null && <p className="text-sm text-muted">Available seats: {scheme.availableSeats}</p>}
           {scheme.eligibility.itdas.length > 0 && (
             <p className="flex items-center gap-3 text-sm text-muted">
               <MapPin className="h-5 w-5 shrink-0 text-forest-600" aria-hidden="true" />
@@ -113,6 +142,18 @@ export default function SchemeDetailPage() {
           <h2 className="text-xl font-bold text-ink">{t('schemes.benefits')}</h2>
           <p className="mt-2 whitespace-pre-line leading-7 text-muted">{scheme.benefits}</p>
         </section>
+        {scheme.selectionCriteria && (
+          <section className="mt-6">
+            <h2 className="text-xl font-bold text-ink">{t('schemes.selectionCriteria')}</h2>
+            <p className="mt-2 whitespace-pre-line leading-7 text-muted">{scheme.selectionCriteria}</p>
+          </section>
+        )}
+        {scheme.contactDetails && (
+          <section className="mt-6">
+            <h2 className="text-xl font-bold text-ink">{t('schemes.contactDetails')}</h2>
+            <p className="mt-2 whitespace-pre-line leading-7 text-muted">{scheme.contactDetails}</p>
+          </section>
+        )}
         <section className="mt-6">
           <h2 className="text-xl font-bold text-ink">{t('schemes.eligibility')}</h2>
           <ul className="mt-3 space-y-2 text-sm leading-6 text-muted">
@@ -178,16 +219,40 @@ export default function SchemeDetailPage() {
             {t('schemes.requiredDocuments')}
           </h2>
           {scheme.requiredDocuments.length ? (
-            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-muted">
-              {scheme.requiredDocuments.map((document) => (
-                <li key={document}>{document}</li>
-              ))}
-            </ul>
+            <>
+              <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-muted">
+                {scheme.requiredDocuments.map((document) => (
+                  <li key={document}>{document}</li>
+                ))}
+              </ul>
+              <Link
+                to={
+                  user
+                    ? `/schemes/${encodeURIComponent(scheme.id)}/apply`
+                    : '/student/login'
+                }
+                state={user ? undefined : { from: `/schemes/${scheme.id}/apply` }}
+                className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-forest-600 px-4 text-sm font-bold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2"
+              >
+                <FileCheck2 className="h-4 w-4" aria-hidden="true" />
+                {t('schemes.addRequiredDocuments')}
+              </Link>
+            </>
           ) : (
             <EmptyState>{t('schemes.noDocuments')}</EmptyState>
           )}
         </section>
         <div className="mt-7 flex flex-col gap-3 border-t border-slate-100 pt-6 sm:flex-row">
+          {scheme.officialUrl && (
+            <a
+              href={scheme.officialUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-12 items-center justify-center rounded-xl border border-forest-600 px-5 text-sm font-bold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2"
+            >
+              {t('schemes.openOfficialApplication')}
+            </a>
+          )}
           {user ? (
             hasProfile && eligibility.eligible ? (
               <Link

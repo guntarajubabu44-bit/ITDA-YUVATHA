@@ -43,6 +43,15 @@ function ageAtDate(value) {
   )
 }
 
+// Local YYYY-MM-DD for today shifted back by whole years and days (for date input min/max).
+function isoDateYearsAgo(years, extraDays = 0) {
+  const date = new Date()
+  date.setFullYear(date.getFullYear() - years)
+  date.setDate(date.getDate() + extraDays)
+  const pad = (value) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
 function validateSession(data, roles, message) {
   if (!data?.accessToken || !roles.includes(data.user?.role)) throw new Error(message)
   return data
@@ -343,7 +352,7 @@ export default function AuthPage() {
 
   if (challenge) {
     return (
-      <main className="container-page flex min-h-[65vh] items-center justify-center py-10">
+      <div className="container-page flex min-h-[65vh] items-center justify-center py-10">
         <Card className="w-full max-w-lg p-6 sm:p-8">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-forest-100 text-forest-700">
             <ShieldCheck className="h-6 w-6" aria-hidden="true" />
@@ -401,7 +410,7 @@ export default function AuthPage() {
             {t('auth.backToSignIn')}
           </Button>
         </Card>
-      </main>
+      </div>
     )
   }
 
@@ -496,9 +505,59 @@ export default function AuthPage() {
       registerForm.password.length >= 10 &&
       !locationLoading,
     )
+    // Name the exact fields still blocking "Create account", so a valid password
+    // is not mistaken for the problem when another field is empty.
+    const missingRegistrationFields = [
+      !registerForm.fullName.trim() && t('auth.fullName'),
+      !isValidMobile(registerForm.mobile) && t('auth.mobile'),
+      !(age >= minimumAge && age <= maximumAge) && t('auth.dateOfBirth'),
+      !registerForm.itdaId && t('auth.itda'),
+      !registerForm.mandalId && t('auth.mandal'),
+      ((requiresGramPanchayatSelection && !registerForm.panchayatId) ||
+        (panchayatOptions.length > 0 && !registerForm.panchayatId)) &&
+        t('auth.panchayat'),
+      ((requiresGramPanchayatSelection && !registerForm.villageId) ||
+        (requiresCensusVillageSelection && !registerForm.village) ||
+        (selectedPanchayat && villageOptions.length > 0 && !registerForm.villageId)) &&
+        t('auth.village'),
+      !registerForm.qualification && t('auth.qualification'),
+      registerForm.password.length < 10 && t('auth.password'),
+    ].filter(Boolean)
     return (
-      <main className="container-page flex min-h-[65vh] items-center justify-center py-10">
+      <div className="container-page flex min-h-[65vh] items-center justify-center py-10">
         <Card className="w-full max-w-2xl p-5 sm:p-8">
+          {isRegister && (
+            <div className="relative mb-5 grid h-40 grid-cols-[minmax(0,1fr)_3fr_minmax(0,1fr)] overflow-hidden rounded-2xl bg-navy-900 sm:h-52">
+              <div
+                role="img"
+                aria-label={t('auth.registrationStudentPhotoAlt')}
+                className="bg-no-repeat"
+                style={{
+                  backgroundImage: "url('/images/student-registration-reference.png')",
+                  backgroundPosition: '0% 74%',
+                  backgroundSize: 'auto 125%',
+                }}
+              />
+              <div className="flex flex-col items-center justify-center bg-gradient-to-br from-navy-900 via-forest-900 to-navy-900 px-3 text-center">
+                <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-saffron-300">
+                  {t('app.name')}
+                </p>
+                <p className="mt-2 text-base font-extrabold leading-tight text-white sm:text-lg">
+                  {t('app.shortTagline')}
+                </p>
+              </div>
+              <div
+                role="img"
+                aria-label={t('auth.registrationProfessionalPhotoAlt')}
+                className="bg-no-repeat"
+                style={{
+                  backgroundImage: "url('/images/student-registration-reference.png')",
+                  backgroundPosition: '100% 74%',
+                  backgroundSize: 'auto 125%',
+                }}
+              />
+            </div>
+          )}
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-forest-100 text-forest-700">
             <Leaf className="h-6 w-6" aria-hidden="true" />
           </span>
@@ -541,21 +600,25 @@ export default function AuthPage() {
               label={t('auth.dateOfBirth')}
               type="date"
               value={registerForm.dateOfBirth}
+              min={isoDateYearsAgo(maximumAge + 1, 1)}
+              max={isoDateYearsAgo(minimumAge)}
               onChange={(event) =>
                 setRegisterForm((current) => ({ ...current, dateOfBirth: event.target.value }))
               }
-              hint={t('auth.ageBandHint', {
-                min: eligibilityPolicyQuery.data?.minimumAge ?? 18,
-                max: eligibilityPolicyQuery.data?.maximumAge ?? 30,
-              })}
+              hint={t('auth.ageBandHint', { min: minimumAge, max: maximumAge })}
             />
             <Input
               label={t('auth.calculatedAge')}
               type="number"
-              value={ageAtDate(registerForm.dateOfBirth) ?? ''}
+              value={age ?? ''}
               readOnly
               aria-readonly="true"
               hint={t('auth.calculatedAgeHint')}
+              error={
+                registerForm.dateOfBirth && (age === null || age < minimumAge || age > maximumAge)
+                  ? t('auth.ageOutOfRange', { age: age ?? '-', min: minimumAge, max: maximumAge })
+                  : undefined
+              }
             />
             <Select
               label={t('auth.itda')}
@@ -597,27 +660,30 @@ export default function AuthPage() {
               }
               disabled={!registerForm.itdaId || locationLoading || Boolean(locationError)}
             />
-            <Select
-              key={`panchayat-${registerForm.mandalId}`}
-              label={t('auth.panchayat')}
-              value={registerForm.panchayatId}
-              options={panchayatOptions}
-              placeholder={panchayatPlaceholder}
-              onChange={(event) =>
-                setRegisterForm((current) => ({
-                  ...current,
-                  panchayatId: event.target.value,
-                  villageId: '',
-                  village: '',
-                }))
-              }
-              disabled={
-                !selectedMandalIsNormalized ||
-                panchayatsQuery.isLoading ||
-                panchayatsQuery.isError ||
-                panchayatOptions.length === 0
-              }
-            />
+            {/* Shown only for mandals with official Gram Panchayat data; elsewhere the
+                student picks the village directly after the mandal. */}
+            {selectedMandalIsNormalized && (
+              <Select
+                key={`panchayat-${registerForm.mandalId}`}
+                label={t('auth.panchayat')}
+                value={registerForm.panchayatId}
+                options={panchayatOptions}
+                placeholder={panchayatPlaceholder}
+                onChange={(event) =>
+                  setRegisterForm((current) => ({
+                    ...current,
+                    panchayatId: event.target.value,
+                    villageId: '',
+                    village: '',
+                  }))
+                }
+                disabled={
+                  panchayatsQuery.isLoading ||
+                  panchayatsQuery.isError ||
+                  panchayatOptions.length === 0
+                }
+              />
+            )}
             {panchayatHint && (
               <p className="text-xs leading-5 text-muted sm:col-span-2">{panchayatHint}</p>
             )}
@@ -658,6 +724,11 @@ export default function AuthPage() {
               autoComplete="new-password"
               minLength={10}
               hint={t('auth.passwordMinimum')}
+              error={
+                registerForm.password && registerForm.password.length < 10
+                  ? t('auth.passwordTooShort', { count: registerForm.password.length })
+                  : undefined
+              }
               value={registerForm.password}
               onChange={(event) =>
                 setRegisterForm((current) => ({ ...current, password: event.target.value }))
@@ -697,6 +768,11 @@ export default function AuthPage() {
               {t('auth.registrationRequirements')}
             </p>
           )}
+          {!registrationValid && !locationLoading && missingRegistrationFields.length > 0 && (
+            <p className="mt-2 text-sm font-semibold leading-6 text-saffron-800">
+              {t('auth.stillNeeded', { fields: missingRegistrationFields.join(', ') })}
+            </p>
+          )}
           {youthError && (
             <p
               role="alert"
@@ -720,13 +796,13 @@ export default function AuthPage() {
             </Link>
           </p>
         </Card>
-      </main>
+      </div>
     )
   }
 
   if (forgotPasswordOpen) {
     return (
-      <main className="container-page flex min-h-[65vh] items-center justify-center py-12">
+      <div className="container-page flex min-h-[65vh] items-center justify-center py-12">
         <Card className="w-full max-w-lg p-7 sm:p-10">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-forest-100 text-forest-700">
             <ShieldCheck className="h-6 w-6" aria-hidden="true" />
@@ -833,12 +909,12 @@ export default function AuthPage() {
             {t('auth.backToSignIn')}
           </Button>
         </Card>
-      </main>
+      </div>
     )
   }
 
   return (
-    <main className="container-page flex min-h-[65vh] items-center justify-center py-12">
+    <div className="container-page flex min-h-[65vh] items-center justify-center py-12">
       <Card className="w-full max-w-lg p-7 sm:p-10">
         <span className="grid h-12 w-12 place-items-center rounded-2xl bg-forest-100 text-forest-700">
           <Leaf className="h-6 w-6" aria-hidden="true" />
@@ -969,6 +1045,6 @@ export default function AuthPage() {
           {t('auth.backHome')}
         </Link>
       </Card>
-    </main>
+    </div>
   )
 }

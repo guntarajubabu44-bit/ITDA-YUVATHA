@@ -1,6 +1,6 @@
 import api from '../../services/axios'
 
-function toOpportunity(scheme) {
+export function toOpportunity(scheme) {
   const firstItda = scheme.eligibility?.itdas?.[0]
   const deadline = scheme.endDate
   const daysUntilDeadline = deadline
@@ -74,4 +74,46 @@ export async function fetchOpportunityItdas() {
       id: itda.locationId || itda.id,
     })),
   }
+}
+
+// ---- Opportunities admins post (jobs, trainings, exams, events), for signed-in students ----
+
+export const POSTED_OPPORTUNITY_TYPES = ['training', 'job', 'exam', 'skill', 'apprenticeship', 'job_fair']
+
+export async function fetchStudentOpportunities(params = {}) {
+  const query = Object.fromEntries(
+    ['type', 'q', 'sort', 'page', 'limit', 'category', 'lastDate', 'status']
+      .filter((key) => params[key] !== undefined && params[key] !== '')
+      .map((key) => [key, params[key]]),
+  )
+  const { data } = await api.get('/student/opportunities', { params: query })
+  return data
+}
+
+export async function fetchStudentOpportunity(id) {
+  const { data } = await api.get(`/student/opportunities/${encodeURIComponent(id)}`)
+  return data.opportunity
+}
+
+export async function applyToOpportunity(id) {
+  const { data } = await api.post(`/student/opportunities/${encodeURIComponent(id)}/applications`)
+  return data.application
+}
+
+export async function fetchOpportunityApplications() {
+  const { data } = await api.get('/student/opportunity-applications')
+  return data
+}
+
+// Downloads through the signed-in API (the file is never public) and saves it locally.
+export async function downloadOpportunityAttachment(id, filename = 'notice.pdf') {
+  const { data } = await api.get(`/student/opportunities/${encodeURIComponent(id)}/attachment`, { responseType: 'blob' })
+  const url = URL.createObjectURL(data)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

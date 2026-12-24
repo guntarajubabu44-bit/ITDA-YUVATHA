@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { Bell, Check, ChevronDown, Leaf, LogOut, Menu, UserRound, X } from 'lucide-react'
+import { Bell, Check, ChevronDown, LogOut, Menu, UserRound, X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../../app/store'
@@ -56,11 +56,16 @@ export default function Navbar() {
           className="group flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600"
           aria-label={t('app.name')}
         >
-          <span className="grid h-10 w-10 place-items-center rounded-2xl bg-forest-600 text-saffron-300 shadow-sm transition-transform group-hover:-rotate-6">
-            <Leaf className="h-5 w-5" aria-hidden="true" />
+          <span className="grid h-10 w-10 place-items-center transition-transform group-hover:-rotate-3">
+            <img src="/icons/itda-youth-mark.svg" alt="" className="h-10 w-10" />
           </span>
-          <span className="text-[1.05rem] font-extrabold tracking-tight text-forest-800">
-            {t('app.name')}
+          <span className="flex flex-col leading-none">
+            <span className="text-[1.05rem] font-extrabold tracking-tight text-forest-800">
+              {t('app.name')}
+            </span>
+            <span className="mt-1 text-[0.55rem] font-bold uppercase tracking-[0.14em] text-muted">
+              {t('app.brandSubtitle')}
+            </span>
           </span>
         </Link>
 

@@ -1,0 +1,19 @@
+{
+  "_meta": {
+    "status": "scaffold",
+    "note": "Telugu translations for the redesigned student UI. Add keys from en.json; missing keys fall back to English."
+  },
+  "common": {
+    "languages": {
+      "en": "English",
+      "te": "తెలుగు",
+      "hi": "हिन्दी"
+    }
+  },
+  "realtime": {
+    "connected": "లైవ్",
+    "connecting": "కనెక్ట్ అవుతోంది",
+    "reconnecting": "మళ్లీ కనెక్ట్ అవుతోంది",
+    "offline": "ఆఫ్‌లైన్"
+  }
+}

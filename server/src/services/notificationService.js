@@ -1,45 +1,43 @@
 import Notification from '../models/Notification.js'
 import User from '../models/User.js'
 import { logger } from '../utils/logger.js'
+import { publishNotificationCreated } from '../realtime/index.js'
 import { createNotificationAdapters } from './notificationAdapters.js'
 
 const adapters = createNotificationAdapters()
 
 function emitNotification(app, notification) {
-  const io = app?.get?.('io')
-  if (!io) return
-  io.to(`user:${notification.recipientId}`).emit('notification:new', {
-    id: String(notification._id),
-    title: notification.title,
-    message: notification.message,
-    createdAt: notification.createdAt,
-    isRead: false,
-  })
+  if (!app) return
+  publishNotificationCreated({ app }, notification)
 }
 
-async function dispatchOptionalChannels(user, content) {
-  const preferences = user.notificationPreferences || {}
-  for (const channel of ['email', 'sms']) {
-    if (preferences[channel] !== true) continue
+export async function dispatchConfiguredChannels(user, content, channelAdapters = adapters) {
+  for (const channel of ['email', 'sms', 'whatsapp', 'voice']) {
+    const adapter = channelAdapters[channel]
+    if (!adapter || user.notificationPreferences?.[channel] !== true) continue
     const address = channel === 'email' ? user.email : user.mobile
-    const adapter = adapters[channel]
     if (!address) {
       logger.warn(
-        `Skipping opted-in ${channel} notification for user without a ${channel} address.`,
+        `Skipping configured ${channel} notification for user without a ${channel} address.`,
         {
           userId: String(user._id),
         },
       )
       continue
     }
-    if (!adapter) {
-      logger.warn(`Skipping opted-in ${channel} notification because no provider is configured.`, {
+    try {
+      await adapter.sendNotification(user, content)
+    } catch (error) {
+      logger.error(`Configured ${channel} notification delivery failed.`, {
         userId: String(user._id),
+        message: error.message,
       })
-      continue
     }
-    await adapter.sendNotification(user, content)
   }
+}
+
+export function configuredNotificationChannels(channelAdapters = adapters) {
+  return Object.keys(channelAdapters)
 }
 
 export async function notifyUsers({
@@ -86,7 +84,7 @@ export async function notifyUsers({
   for (const notification of created) emitNotification(app, notification)
 
   for (const user of pendingUsers) {
-    await dispatchOptionalChannels(user, { title, message })
+    await dispatchConfiguredChannels(user, { title, message })
   }
   return created.length
 }
@@ -100,7 +98,9 @@ export async function sendNotificationToUser({
   createdBy,
   app,
 }) {
-  const user = await User.findById(userId).select('_id email mobile notificationPreferences').lean()
+  const user = await User.findById(userId)
+    .select('_id email mobile itdaId assignedItda notificationPreferences')
+    .lean()
   if (!user) {
     const error = new Error('Notification recipient not found.')
     error.status = 404

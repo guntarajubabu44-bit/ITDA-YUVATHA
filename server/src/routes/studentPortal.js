@@ -21,6 +21,12 @@ import {
   removePrivateFile,
   savePrivateFile,
 } from '../services/privateFiles.js'
+import {
+  finalStateStatuses,
+  releasedDecisionStatuses,
+  visibleApplicationStatus,
+} from '../services/studentApplicationVisibility.js'
+import { notifyUserOfActiveSchemeEligibility } from '../services/schemeManagement.js'
 
 const router = Router()
 const studentOnly = [authenticateStudent, authorizeRoles('student', 'youth')]
@@ -130,12 +136,36 @@ function publicProfile(user, profile) {
   }
 }
 
-async function loadProfile(userId) {
-  return StudentProfile.findOne({ userId })
+export async function loadProfile(userId) {
+  const profile = await StudentProfile.findOne({ userId })
     .populate('district', '_id name')
-    .populate('mandal', '_id name')
-    .populate('village', '_id name')
+    .populate('mandal', '_id name districtId')
+    .populate('village', '_id name districtId')
     .populate('itdaId', '_id code name')
+    .lean()
+  // Older profiles stored a mandal and village but no district. Fill the district
+  // in from the village (or mandal) so the form is not left with an empty
+  // district, which made every later save fail with "Choose a valid district."
+  if (profile && !profile.district?._id) {
+    const districtId = profile.village?.districtId || profile.mandal?.districtId
+    const district = districtId
+      ? await District.findById(districtId).select('_id name').lean()
+      : null
+    if (district) profile.district = district
+  }
+  if (!profile?.profileData) return profile
+  const saved = profile.profileData
+  return {
+    ...profile,
+    dob: saved.dateOfBirth || profile.dob,
+    category: saved.category || profile.category,
+    education: saved.qualification || profile.education,
+    district: profile.district || saved.district,
+    mandal: profile.mandal || saved.mandal,
+    village: profile.village || saved.village,
+    address: saved.address || profile.address,
+    profileCompletePercent: saved.profileCompletePercent ?? profile.profileCompletePercent,
+  }
 }
 
 function profileIsComplete(profile) {
@@ -207,21 +237,91 @@ export function getSchemeEligibility(profile, scheme) {
   ) {
     reasons.push({ key: 'itda' })
   }
+  const targetItdaId = scheme.targetItdaId?._id || scheme.targetItdaId
+  if (
+    targetItdaId &&
+    !eligibility.itdas?.some((item) => String(item._id || item) === String(targetItdaId)) &&
+    String(targetItdaId) !== String(profile.itdaId._id || profile.itdaId)
+  ) {
+    reasons.push({ key: 'itda' })
+  }
+  const targetMandalId = scheme.targetMandalId?._id || scheme.targetMandalId
+  if (targetMandalId && String(targetMandalId) !== String(profile.mandal._id || profile.mandal)) {
+    reasons.push({ key: 'mandal' })
+  }
   return { eligible: reasons.length === 0, reasons }
 }
 
-function activeSchemeFilter() {
+export function applicantSnapshot(user, profile, scheme, eligibility) {
+  const id = (value) => String(value?._id || value || '')
+  return {
+    personal: {
+      fullName: user.fullName || user.name || '',
+      mobile: user.mobile || '',
+      email: user.email || '',
+      dateOfBirth: profile.dob,
+      gender: profile.gender,
+      address: profile.address,
+      district: { id: id(profile.district), name: profile.district?.name || '' },
+      mandal: { id: id(profile.mandal), name: profile.mandal?.name || '' },
+      village: { id: id(profile.village), name: profile.village?.name || '' },
+    },
+    education: {
+      qualification: profile.education,
+      specialization: profile.profileData?.specialization || '',
+      experience: profile.profileData?.experience || '',
+    },
+    eligibility: {
+      age: calculateAge(profile.dob),
+      category: profile.category,
+      education: profile.education,
+      itda: { id: id(profile.itdaId), name: profile.itdaId?.name || '' },
+      schemeId: String(scheme._id),
+      eligible: eligibility.eligible,
+      checkedAt: new Date(),
+    },
+  }
+}
+
+export function declarationConfirmed(value) {
+  return value === true || value === 'true'
+}
+
+export function activeSchemeFilter() {
   const now = new Date()
   return { status: 'active', startDate: { $lte: now }, endDate: { $gte: now } }
 }
 
-function publicScheme(scheme) {
+export function closedSchemeFilter(now = new Date()) {
+  return {
+    $or: [{ status: 'closed' }, { status: 'active', endDate: { $lt: now } }],
+  }
+}
+
+export function publicScheme(scheme, now = new Date()) {
   const eligibility = scheme.eligibility || {}
+  const isClosed = scheme.status === 'closed' || new Date(scheme.endDate) < now
   return {
     id: String(scheme._id),
     title: scheme.title,
     description: scheme.description,
     department: scheme.department,
+    category: scheme.category || 'employment',
+    schemeType: scheme.schemeType || 'government',
+    status: scheme.status || 'active',
+    isClosed,
+    targetItda: scheme.targetItdaId
+      ? {
+          id: String(scheme.targetItdaId._id || scheme.targetItdaId),
+          name: scheme.targetItdaId.name || '',
+        }
+      : null,
+    targetMandal: scheme.targetMandalId
+      ? {
+          id: String(scheme.targetMandalId._id || scheme.targetMandalId),
+          name: scheme.targetMandalId.name || '',
+        }
+      : null,
     eligibility: {
       ageRange: eligibility.ageRange || {},
       categories: eligibility.categories || [],
@@ -237,9 +337,20 @@ function publicScheme(scheme) {
       })),
     },
     requiredDocuments: scheme.requiredDocuments || [],
+    availableSeats: scheme.availableSeats ?? null,
+    selectionCriteria: scheme.selectionCriteria || '',
+    contactDetails: scheme.contactDetails || '',
+    bannerUrl: scheme.bannerImage
+      ? `/api/schemes/${encodeURIComponent(String(scheme._id))}/banner`
+      : '',
     startDate: scheme.startDate,
     endDate: scheme.endDate,
+    publishedAt: scheme.updatedAt || scheme.createdAt || scheme.startDate,
     benefits: scheme.benefits,
+    officialUrl: scheme.officialUrl || '',
+    sourceName: scheme.sourceName || '',
+    sourceVerified: Boolean(scheme.sourceVerified),
+    sourceCheckedAt: scheme.sourceCheckedAt || null,
   }
 }
 
@@ -290,11 +401,23 @@ function privateFilename(fileUrl) {
   return match?.[1] || null
 }
 
-function publicApplication(application, documents = []) {
+export function publicApplication(application, documents = [], previouslyReleasedStatus = '') {
+  const visibleStatus = visibleApplicationStatus(application, previouslyReleasedStatus)
+  const hasPendingStateDecision = visibleStatus !== application.status
+  const pendingDecisionEntry = hasPendingStateDecision
+    ? [...(application.statusHistory || [])]
+        .reverse()
+        .find((entry) => entry.status === application.status)
+    : null
+  const hiddenDecisionTime = pendingDecisionEntry?.at
+    ? new Date(pendingDecisionEntry.at).getTime()
+    : null
+
   return {
     id: String(application._id),
     applicationNo: application.applicationNo,
-    status: application.status,
+    status: visibleStatus,
+    applicantSnapshot: application.applicantSnapshot || null,
     submittedAt: application.createdAt,
     updatedAt: application.updatedAt,
     itdaName: application.itdaId?.name || '',
@@ -307,17 +430,29 @@ function publicApplication(application, documents = []) {
       verifiedStatus: document.verifiedStatus,
       remark: document.remark || '',
     })),
-    timeline: (application.statusHistory || []).map((entry) => ({
-      status: entry.status,
-      at: entry.at,
-      remark: entry.remark || '',
-      by: entry.by?.fullName || entry.by?.name || 'Yuvatha',
-    })),
-    remarks: (application.remarks || []).map((entry) => ({
-      at: entry.at,
-      remark: entry.remark,
-      by: entry.by?.fullName || entry.by?.name || 'Administrator',
-    })),
+    timeline: (application.statusHistory || [])
+      .filter(
+        (entry) =>
+          !hasPendingStateDecision ||
+          !finalStateStatuses.includes(entry.status) ||
+          entry.status !== application.status,
+      )
+      .map((entry) => ({
+        status: entry.status,
+        at: entry.at,
+        remark: entry.remark || '',
+        by: entry.by?.fullName || entry.by?.name || 'Yuvatha',
+      })),
+    remarks: (application.remarks || [])
+      .filter(
+        (entry) =>
+          hiddenDecisionTime === null || new Date(entry.at).getTime() !== hiddenDecisionTime,
+      )
+      .map((entry) => ({
+        at: entry.at,
+        remark: entry.remark,
+        by: entry.by?.fullName || entry.by?.name || 'Administrator',
+      })),
     requiredDocuments: application.schemeId?.requiredDocuments || [],
     canReupload: application.status === 'more_info_needed',
   }
@@ -343,7 +478,11 @@ async function findStudentApplication(request, id) {
 }
 
 router.get('/schemes', async (request, response) => {
-  const filter = activeSchemeFilter()
+  const status = request.query.status ?? 'active'
+  if (typeof status !== 'string' || !['active', 'closed'].includes(status)) {
+    throw httpError(400, 'The scheme status filter is invalid.')
+  }
+  const filter = status === 'closed' ? closedSchemeFilter() : activeSchemeFilter()
   for (const field of ['department']) {
     if (request.query[field]) {
       if (typeof request.query[field] !== 'string' || request.query[field].length > 160) {
@@ -371,7 +510,9 @@ router.get('/schemes', async (request, response) => {
   const schemes = await Scheme.find(filter)
     .populate('eligibility.districts', 'name')
     .populate('eligibility.itdas', 'name code')
-    .sort({ startDate: 1, title: 1 })
+    .populate('targetItdaId', 'name code')
+    .populate('targetMandalId', 'name nameTe')
+    .sort({ updatedAt: -1, _id: -1 })
     .limit(100)
     .lean()
   return response.json({
@@ -384,6 +525,8 @@ router.get('/schemes/:id', async (request, response) => {
   const scheme = await Scheme.findOne({ _id: schemeId, ...activeSchemeFilter() })
     .populate('eligibility.districts', 'name')
     .populate('eligibility.itdas', 'name code')
+    .populate('targetItdaId', 'name code')
+    .populate('targetMandalId', 'name nameTe')
     .lean()
   if (!scheme) throw httpError(404, 'Scheme not found.')
   return response.json({
@@ -392,6 +535,20 @@ router.get('/schemes/:id', async (request, response) => {
       eligibilityResult: null,
     },
   })
+})
+
+router.get('/schemes/:id/banner', async (request, response) => {
+  const scheme = await Scheme.findOne({
+    _id: validId(request.params.id, 'scheme'),
+    ...activeSchemeFilter(),
+  }).select('bannerImage')
+  if (!scheme?.bannerImage) throw httpError(404, 'Scheme banner not found.')
+  const file = await readPrivateFile(scheme.bannerImage)
+  if (!file) throw httpError(404, 'Scheme banner not found.')
+  response.set('Content-Type', privateFileContentType(scheme.bannerImage))
+  response.set('Cache-Control', 'public, max-age=300')
+  response.set('X-Content-Type-Options', 'nosniff')
+  return response.send(file)
 })
 
 router.get('/student/locations/districts', async (_request, response) => {
@@ -441,8 +598,54 @@ router.get('/student/locations/mandals/:mandalId/villages', async (request, resp
   })
 })
 
+const exactName = (value) =>
+  new RegExp(
+    `^${String(value)
+      .trim()
+      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
+    'i',
+  )
+
+// Students who signed up through the registration form have their ITDA, mandal
+// and village saved on the account as names (e.g. "kr-puram", "Jeelugu Milli")
+// rather than as location records. Match those names to the location records so
+// the profile form opens with district, mandal and village already chosen;
+// otherwise the district stays empty and saving fails with "Choose a valid district."
+export async function fillRegisteredLocation(user, profile) {
+  if (profile?.mandal?._id && profile?.village?._id && profile?.district?._id) return profile
+  const itdaCode = String(user?.itdaId || '').trim()
+  const mandalName = String(user?.mandal || '').trim()
+  const villageName = String(user?.village || '').trim()
+  if (!itdaCode || !mandalName || !villageName) return profile
+
+  const itda = await Itda.findOne({ code: itdaCode.toLowerCase() }).select('_id code name').lean()
+  if (!itda) return profile
+  const mandal = await Mandal.findOne({ itdaId: itda._id, name: exactName(mandalName) })
+    .select('_id name districtId')
+    .lean()
+  if (!mandal) return profile
+  const village = await Village.findOne({ mandalId: mandal._id, name: exactName(villageName) })
+    .select('_id name districtId')
+    .lean()
+  if (!village) return profile
+  const district = await District.findOne({
+    _id: village.districtId || mandal.districtId,
+    isActive: true,
+  })
+    .select('_id name')
+    .lean()
+  if (!district) return profile
+  return {
+    ...(profile || {}),
+    district,
+    mandal,
+    village,
+    itdaId: profile?.itdaId?._id ? profile.itdaId : itda,
+  }
+}
+
 router.get('/student/profile', ...studentOnly, async (request, response) => {
-  const profile = await loadProfile(request.user._id)
+  const profile = await fillRegisteredLocation(request.user, await loadProfile(request.user._id))
   return response.json({ profile: publicProfile(request.user, profile) })
 })
 
@@ -556,6 +759,11 @@ router.patch(
       await removePrivateFile(priorProfile.photo)
     }
     const profile = await loadProfile(request.user._id)
+    await notifyUserOfActiveSchemeEligibility({
+      user: request.user,
+      profile,
+      app: request.app,
+    })
     return response.json({ profile: publicProfile(request.user, profile) })
   },
 )
@@ -595,15 +803,27 @@ router.get('/student/applications', ...studentOnly, async (request, response) =>
     items.push(document)
     documentsByApplication.set(key, items)
   }
+  const releasedStatuses = await releasedDecisionStatuses(request.user._id, applications)
   const items = applications.map((application) =>
-    publicApplication(application, documentsByApplication.get(String(application._id)) || []),
+    publicApplication(
+      application,
+      documentsByApplication.get(String(application._id)) || [],
+      releasedStatuses.get(String(application._id)),
+    ),
   )
   return response.json({ items })
 })
 
 router.get('/student/applications/:id', ...studentOnly, async (request, response) => {
   const { application, documents } = await findStudentApplication(request, request.params.id)
-  return response.json({ application: publicApplication(application, documents) })
+  const releasedStatuses = await releasedDecisionStatuses(request.user._id, [application])
+  return response.json({
+    application: publicApplication(
+      application,
+      documents,
+      releasedStatuses.get(String(application._id)),
+    ),
+  })
 })
 
 router.post(
@@ -615,15 +835,31 @@ router.post(
     const scheme = await Scheme.findOne({ _id: schemeId, ...activeSchemeFilter() })
       .populate('eligibility.districts', 'name')
       .populate('eligibility.itdas', 'name code')
+      .populate('targetItdaId', 'name code')
+      .populate('targetMandalId', 'name')
       .lean()
     if (!scheme) throw httpError(404, 'Scheme not found or applications are closed.')
     const profile = await profileForScheme(request)
     if (!profileIsComplete(profile)) {
       throw httpError(400, 'Complete your profile before applying to a scheme.')
     }
+    if (!text(request.user.fullName || request.user.name, 'Full name', 120, { required: true })) {
+      throw httpError(400, 'Complete your personal information before applying.')
+    }
+    if (!text(request.user.mobile, 'Mobile number', 30, { required: true })) {
+      throw httpError(400, 'Complete your personal information before applying.')
+    }
+    if (!declarationConfirmed(request.body.declaration)) {
+      throw httpError(400, 'Confirm the application declaration before submitting.')
+    }
     const eligibility = getSchemeEligibility(profile, scheme)
     if (!eligibility.eligible)
       throw httpError(403, 'Your profile does not meet this scheme eligibility.')
+    const existing = await Application.exists({
+      studentId: request.user._id,
+      schemeId: scheme._id,
+    })
+    if (existing) throw httpError(409, 'You have already applied to this scheme.')
 
     const files = request.files || []
     const types = parseDocumentTypes(request.body.documentTypes, files.length)
@@ -639,6 +875,7 @@ router.post(
         itdaId: profile.itdaId._id,
         districtId: profile.district._id,
         status: 'submitted',
+        applicantSnapshot: applicantSnapshot(request.user, profile, scheme, eligibility),
         statusHistory: [{ status: 'submitted', by: request.user._id, at: new Date() }],
       })
       const documents = await Document.insertMany(
@@ -656,6 +893,9 @@ router.post(
         await Application.deleteOne({ _id: application._id })
       }
       await Promise.all(storedFiles.map(removePrivateFile))
+      if (error?.code === 11000) {
+        throw httpError(409, 'You have already applied to this scheme.')
+      }
       throw error
     }
     await recordApplicationSubmission({ application, actor: request.user, request })

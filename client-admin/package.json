@@ -4,24 +4,32 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "npm --prefix ../Frontend run dev",
+    "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4174",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:e2e:roles": "playwright test -c playwright.roles.config.js"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.90.2",
+    "@yuvatha/shared": "*",
+    "@yuvatha/ui": "*",
     "axios": "^1.12.2",
     "i18next": "^26.3.4",
     "lucide-react": "^0.544.0",
+    "maplibre-gl": "^5.24.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-i18next": "^15.7.3",
     "react-router-dom": "^7.18.7",
     "recharts": "^3.2.1",
+    "socket.io-client": "^4.8.4",
     "zod": "^4.1.11"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
+    "@playwright/test": "^1.65.2",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",

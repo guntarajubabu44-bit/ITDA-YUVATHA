@@ -58,6 +58,12 @@ export default function ItdaAdminOverviewPage() {
         action={
           <div className="flex flex-wrap gap-2">
             <Link
+              to="/itda-admin/schemes"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-forest-200 px-4 text-sm font-bold text-forest-800 hover:bg-forest-50"
+            >
+              Manage schemes
+            </Link>
+            <Link
               to="/itda-admin/certificates"
               className="inline-flex min-h-11 items-center justify-center rounded-xl border border-forest-200 px-4 text-sm font-bold text-forest-800 hover:bg-forest-50"
             >

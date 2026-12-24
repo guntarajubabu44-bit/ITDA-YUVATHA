@@ -6,6 +6,7 @@ import {
   initialDemoSavedOpportunityIds,
   initialDemoYouthProfile,
 } from './youthData'
+import { studentPortalHandlers } from './studentPortalHandlers'
 import { demoAdminApplications, demoAdminUsers, demoAdminYouth, demoAuditLogs } from './adminData'
 
 const languageFrom = (request) =>
@@ -96,21 +97,6 @@ demoNotifications.push({
   isRead: false,
   isDemo: true,
 })
-
-function demoNotificationPreferences() {
-  const saved = demoYouthProfile.notificationPreferences || {}
-  return {
-    channels: {
-      dashboard: saved.dashboard ?? true,
-      sms: saved.sms ?? false,
-      whatsapp: saved.whatsapp ?? false,
-      email: saved.email ?? false,
-      push: saved.push ?? false,
-    },
-    categories: saved.categories || demoYouthProfile.interests || [],
-    isDemo: true,
-  }
-}
 
 function paginateAdmin(items, url) {
   const page = Math.max(1, Number(url.searchParams.get('page')) || 1)
@@ -283,6 +269,8 @@ function filterOpportunities(url, language) {
 }
 
 export const handlers = [
+  http.get('*/api/security/csrf-token', () => HttpResponse.json({ csrfToken: 'mock-csrf-token' })),
+  ...studentPortalHandlers,
   http.get('*/api/stats', () => HttpResponse.json(mockStats)),
   http.get('*/api/admin/overview', ({ request }) => {
     const url = new URL(request.url)
@@ -1392,27 +1380,6 @@ export const handlers = [
     if (initialLength === demoNotifications.length)
       return HttpResponse.json({ message: 'Not found' }, { status: 404 })
     return HttpResponse.json({ deleted: true })
-  }),
-  http.get('*/api/youth/notification-preferences', () =>
-    HttpResponse.json(demoNotificationPreferences()),
-  ),
-  http.patch('*/api/youth/notification-preferences', async ({ request }) => {
-    const values = await request.json()
-    const current = demoNotificationPreferences()
-    const updated = {
-      channels: { ...current.channels, ...(values.channels || {}) },
-      categories: values.categories || current.categories,
-    }
-    demoYouthProfile = {
-      ...demoYouthProfile,
-      interests: updated.categories,
-      notificationPreferences: {
-        ...demoYouthProfile.notificationPreferences,
-        ...updated.channels,
-        categories: updated.categories,
-      },
-    }
-    return HttpResponse.json({ ...updated, isDemo: true })
   }),
   http.post('*/api/notifications/push-token', async ({ request }) => {
     const { token } = await request.json()

@@ -6,6 +6,8 @@ import Document from '../models/Document.js'
 import EligibilityCertificate, {
   certificateVerificationStatuses,
 } from '../models/EligibilityCertificate.js'
+import District from '../models/District.js'
+import SchemeHistory from '../models/SchemeHistory.js'
 import Itda from '../models/Itda.js'
 import Mandal from '../models/Mandal.js'
 import Notification from '../models/Notification.js'
@@ -14,19 +16,43 @@ import StudentProfile from '../models/StudentProfile.js'
 import User from '../models/User.js'
 import Village from '../models/Village.js'
 import { itdas as staticItdas } from '../data/itdas.js'
-import { transitionApplication } from '../services/applicationWorkflow.js'
+import { emitApplicationChanged, transitionApplication } from '../services/applicationWorkflow.js'
+import { notifyUsers, sendNotificationToUser } from '../services/notificationService.js'
 import { privateFileContentType, readPrivateFile } from '../services/privateFiles.js'
 import { createCertificateDownloadUrl } from '../services/cloudinaryCertificates.js'
+import {
+  auditSchemeAction,
+  publishSchemeNotification,
+  recordDeletedSchemeVersion,
+  recordSchemeVersion,
+  removeReplacedBanner,
+  replaceSchemeBanner,
+  stampSchemeSourceVerification,
+  schemeBannerUpload,
+  schemeFields,
+} from '../services/schemeManagement.js'
 import { calculateAge } from '../utils/auth.js'
+import { calculateCertificateEligibility } from '../services/certificateEligibility.js'
+import { logger } from '../utils/logger.js'
+import {
+  createEventBuffer,
+  publishDocumentVerified,
+  queueApplicationStatusChanged,
+} from '../realtime/index.js'
+import { itdaWorkflowRoutes } from './workflowExtension.js'
+import itdaVoiceRoutes from './itdaVoice.js'
 
 const router = Router()
 const studentRoles = ['student', 'youth']
 const actionableStatuses = ['submitted', 'under_itda_review']
 const maxPageSize = 100
 
+router.use('/voice', itdaVoiceRoutes)
+
 router.use((request, response, next) => {
   if (
     ['POST', 'PATCH', 'PUT'].includes(request.method) &&
+    !request.is('multipart/form-data') &&
     (!request.body || typeof request.body !== 'object' || Array.isArray(request.body))
   ) {
     return response.status(400).json({ message: 'Provide a JSON object in the request body.' })
@@ -100,8 +126,19 @@ async function itdaContext(request) {
   return { itda, id: itda._id, code: itda.code }
 }
 
+function profileItdaClause(context) {
+  const staticItda = staticItdaFor(context)
+  const aliases = [...new Set([context.code, staticItda?.id, staticItda?.slug].filter(Boolean))]
+  return {
+    $or: [
+      { itdaId: context.id },
+      ...(aliases.length ? [{ 'profileData.itdaId': { $in: aliases } }] : []),
+    ],
+  }
+}
+
 async function studentAreaFilter(context) {
-  const profileIds = await StudentProfile.distinct('userId', { itdaId: context.id })
+  const profileIds = await StudentProfile.distinct('userId', profileItdaClause(context))
   return {
     role: { $in: studentRoles },
     isActive: true,
@@ -264,11 +301,10 @@ async function resolveVillage(context, value, mandal) {
 async function profileMap(context, userIds) {
   if (!userIds.length) return new Map()
   const profiles = await StudentProfile.find({
-    itdaId: context.id,
-    userId: { $in: userIds },
+    $and: [profileItdaClause(context), { userId: { $in: userIds } }],
   })
     .select(
-      'userId dob gender category education district mandal village address photo profileCompletePercent',
+      'userId dob gender category education district mandal village address photo profileCompletePercent profileData',
     )
     .populate('district', 'name')
     .populate('mandal', 'name')
@@ -277,25 +313,55 @@ async function profileMap(context, userIds) {
   return new Map(profiles.map((profile) => [String(profile.userId), profile]))
 }
 
+function adminStudentProfile(profile, student) {
+  const saved = profile?.profileData || {}
+  const nameOf = (value) => (value && typeof value === 'object' ? value.name || '' : value || '')
+  const dateOfBirth = saved.dateOfBirth || student?.dateOfBirth || profile?.dob || null
+
+  return {
+    dateOfBirth,
+    age: saved.age ?? student?.age ?? (dateOfBirth ? calculateAge(dateOfBirth) : null),
+    gender: saved.gender || profile?.gender || student?.gender || '',
+    category: saved.category || profile?.category || '',
+    education:
+      saved.qualification || saved.education || profile?.education || student?.qualification || '',
+    specialization: saved.specialization || student?.specialization || '',
+    experience: saved.experience || student?.experience || '',
+    district: saved.district || nameOf(profile?.district) || student?.district || '',
+    mandal: saved.mandal || nameOf(profile?.mandal) || student?.mandal || '',
+    village: saved.village || nameOf(profile?.village) || student?.village || '',
+    address: saved.address || profile?.address || '',
+    skills: saved.skills || student?.skills || [],
+    interests: saved.interests || student?.interests || [],
+    photo: profile?.photo || '',
+    profileCompletePercent: saved.profileCompletePercent ?? profile?.profileCompletePercent ?? null,
+  }
+}
+
 function publicYouth(user, profile) {
+  const saved = profile?.profileData || {}
   return {
     id: String(user._id),
     name: user.fullName || user.name,
     mobile: user.mobile,
     email: user.email || '',
-    age: user.age ?? null,
-    dateOfBirth: user.dateOfBirth || profile?.dob || null,
-    gender: profile?.gender || user.gender || '',
-    category: profile?.category || '',
-    education: profile?.education || user.qualification || '',
-    qualification: user.qualification || profile?.education || '',
-    district: profile?.district?.name || user.district || '',
-    mandalId: profile?.mandal?._id ? String(profile.mandal._id) : user.mandalId || '',
-    mandal: profile?.mandal?.name || user.mandal || '',
-    villageId: profile?.village?._id ? String(profile.village._id) : user.villageId || '',
-    village: profile?.village?.name || user.village || '',
+    age: saved.age ?? user.age ?? null,
+    dateOfBirth: saved.dateOfBirth || user.dateOfBirth || profile?.dob || null,
+    gender: saved.gender || profile?.gender || user.gender || '',
+    category: saved.category || profile?.category || '',
+    education:
+      saved.qualification || saved.education || profile?.education || user.qualification || '',
+    qualification: saved.qualification || user.qualification || profile?.education || '',
+    district: saved.district || profile?.district?.name || user.district || '',
+    mandalId:
+      saved.mandalId || (profile?.mandal?._id ? String(profile.mandal._id) : user.mandalId || ''),
+    mandal: saved.mandal || profile?.mandal?.name || user.mandal || '',
+    villageId:
+      saved.villageId ||
+      (profile?.village?._id ? String(profile.village._id) : user.villageId || ''),
+    village: saved.village || profile?.village?.name || user.village || '',
     photo: profile?.photo || '',
-    profileCompletePercent: profile?.profileCompletePercent ?? null,
+    profileCompletePercent: saved.profileCompletePercent ?? profile?.profileCompletePercent ?? null,
     createdAt: user.createdAt,
   }
 }
@@ -505,6 +571,253 @@ router.get('/schemes', async (request, response) => {
   })
 })
 
+async function itdaSchemeFields(request, context, current = {}) {
+  const fields = schemeFields(
+    {
+      ...request.body,
+      ownerItdaId: String(context.id),
+      targetItdaId: String(context.id),
+      schemeType: 'itda',
+      status: current.status || 'draft',
+      eligibility: {
+        ...(request.body.eligibility ||
+          current.eligibility?.toObject?.() ||
+          current.eligibility ||
+          {}),
+        itdas: [String(context.id)],
+      },
+    },
+    current,
+  )
+  stampSchemeSourceVerification(fields, request.user)
+  if (fields.eligibility.districts.length) {
+    const count = await District.countDocuments({ _id: { $in: fields.eligibility.districts } })
+    if (count !== fields.eligibility.districts.length) {
+      throw httpError(400, 'Eligibility includes an unknown district.')
+    }
+    if (
+      !context.itda.districtId ||
+      fields.eligibility.districts.some(
+        (districtId) => String(districtId) !== String(context.itda.districtId),
+      )
+    ) {
+      throw httpError(403, 'Eligibility districts must be within your assigned ITDA.')
+    }
+  }
+  if (fields.targetMandalId) {
+    const mandal = await Mandal.findOne({ _id: fields.targetMandalId, itdaId: context.id })
+      .select('_id')
+      .lean()
+    if (!mandal) throw httpError(400, 'The target mandal must belong to your assigned ITDA.')
+  }
+  return fields
+}
+
+router.get('/managed-schemes', async (request, response) => {
+  const context = await itdaContext(request)
+  const filter = { ownerItdaId: context.id }
+  if (
+    request.query.status &&
+    ['draft', 'pending_approval', 'approved', 'rejected', 'active', 'closed'].includes(
+      request.query.status,
+    )
+  ) {
+    filter.status = request.query.status
+  }
+  const schemes = await Scheme.find(filter)
+    .populate('targetMandalId', 'name nameTe')
+    .sort({ updatedAt: -1 })
+    .limit(100)
+    .lean()
+  const applicationCounts = await Application.aggregate([
+    { $match: { schemeId: { $in: schemes.map((scheme) => scheme._id) } } },
+    { $group: { _id: '$schemeId', count: { $sum: 1 } } },
+  ])
+  const countsByScheme = new Map(applicationCounts.map((row) => [String(row._id), row.count]))
+  return response.json({
+    items: schemes.map((scheme) => ({
+      ...scheme,
+      id: String(scheme._id),
+      targetMandal: scheme.targetMandalId || null,
+      applicationCount: countsByScheme.get(String(scheme._id)) || 0,
+    })),
+  })
+})
+
+router.post('/managed-schemes', async (request, response) => {
+  const context = await itdaContext(request)
+  const fields = await itdaSchemeFields(request, context)
+  const scheme = await Scheme.create({
+    ...fields,
+    createdBy: request.user._id,
+    ownerItdaId: context.id,
+    targetItdaId: context.id,
+    schemeType: 'itda',
+    status: 'draft',
+  })
+  await recordSchemeVersion(scheme, request.user, 'created')
+  await auditSchemeAction(request, 'itda.scheme.create', scheme, null, {
+    status: scheme.status,
+    version: scheme.version,
+  })
+  return response.status(201).json({ scheme })
+})
+
+router.patch('/managed-schemes/:id', async (request, response) => {
+  const context = await itdaContext(request)
+  const id = validId(request.params.id, 'scheme')
+  const scheme = await Scheme.findOne({ _id: id, ownerItdaId: context.id })
+  if (!scheme) throw httpError(404, 'Scheme not found in your assigned ITDA.')
+  if (!['draft', 'rejected'].includes(scheme.status)) {
+    throw httpError(409, 'Only draft or rejected schemes can be edited.')
+  }
+  const before = { title: scheme.title, status: scheme.status, version: scheme.version }
+  Object.assign(scheme, await itdaSchemeFields(request, context, scheme))
+  if (scheme.status === 'rejected') {
+    scheme.status = 'draft'
+    scheme.reviewRemark = ''
+    scheme.reviewedBy = null
+    scheme.reviewedAt = null
+  }
+  await recordSchemeVersion(scheme, request.user, 'updated')
+  await auditSchemeAction(request, 'itda.scheme.update', scheme, before, {
+    title: scheme.title,
+    status: scheme.status,
+    version: scheme.version,
+  })
+  return response.json({ scheme })
+})
+
+router.post('/managed-schemes/:id/submit', async (request, response) => {
+  const context = await itdaContext(request)
+  const scheme = await Scheme.findOne({
+    _id: validId(request.params.id, 'scheme'),
+    ownerItdaId: context.id,
+  })
+  if (!scheme) throw httpError(404, 'Scheme not found in your assigned ITDA.')
+  if (!['draft', 'rejected'].includes(scheme.status)) {
+    throw httpError(409, 'Only a draft or rejected scheme can be submitted for approval.')
+  }
+  const before = { status: scheme.status, version: scheme.version }
+  scheme.status = 'pending_approval'
+  scheme.reviewRemark = ''
+  scheme.reviewedBy = null
+  scheme.reviewedAt = null
+  await recordSchemeVersion(scheme, request.user, 'submitted')
+  await auditSchemeAction(request, 'itda.scheme.submit', scheme, before, {
+    status: scheme.status,
+    version: scheme.version,
+  })
+  return response.json({ scheme })
+})
+
+router.post('/managed-schemes/:id/publish', async (request, response) => {
+  const context = await itdaContext(request)
+  const scheme = await Scheme.findOne({
+    _id: validId(request.params.id, 'scheme'),
+    ownerItdaId: context.id,
+  })
+  if (!scheme) throw httpError(404, 'Scheme not found in your assigned ITDA.')
+  if (scheme.status !== 'approved')
+    throw httpError(409, 'Only a State-approved scheme can be published.')
+  if (!scheme.sourceVerified)
+    throw httpError(409, 'Verify the official scheme source before publishing.')
+  const before = { status: scheme.status, version: scheme.version }
+  scheme.status = 'active'
+  await recordSchemeVersion(scheme, request.user, 'published')
+  const notificationsCreated = await publishSchemeNotification(scheme, request.user._id, request)
+  await auditSchemeAction(request, 'itda.scheme.publish', scheme, before, {
+    status: scheme.status,
+    version: scheme.version,
+  })
+  return response.json({ scheme, notificationsCreated })
+})
+
+router.delete('/managed-schemes/:id', async (request, response) => {
+  const context = await itdaContext(request)
+  const scheme = await Scheme.findOne({
+    _id: validId(request.params.id, 'scheme'),
+    ownerItdaId: context.id,
+  })
+  if (!scheme) throw httpError(404, 'Scheme not found in your assigned ITDA.')
+  if (scheme.status !== 'draft') throw httpError(409, 'Only draft schemes can be deleted.')
+  if (await Application.exists({ schemeId: scheme._id })) {
+    throw httpError(409, 'A scheme with applications cannot be deleted.')
+  }
+  await recordDeletedSchemeVersion(scheme, request.user)
+  await Scheme.deleteOne({ _id: scheme._id, ownerItdaId: context.id, status: 'draft' })
+  await removeReplacedBanner(scheme.bannerImage)
+  await auditSchemeAction(request, 'itda.scheme.delete', scheme, {
+    title: scheme.title,
+    status: scheme.status,
+  })
+  return response.json({ deleted: true })
+})
+
+router.get('/managed-schemes/:id/history', async (request, response) => {
+  const context = await itdaContext(request)
+  const scheme = await Scheme.exists({
+    _id: validId(request.params.id, 'scheme'),
+    ownerItdaId: context.id,
+  })
+  if (!scheme) throw httpError(404, 'Scheme not found in your assigned ITDA.')
+  const items = await SchemeHistory.find({ schemeId: scheme._id })
+    .populate('actorId', 'fullName name role')
+    .sort({ version: -1 })
+    .limit(100)
+    .lean()
+  return response.json({
+    items: items.map((item) => ({
+      id: String(item._id),
+      version: item.version,
+      action: item.action,
+      actor: item.actorId?.fullName || item.actorId?.name || 'Administrator',
+      actorRole: item.actorRole,
+      remark: item.remark,
+      createdAt: item.createdAt,
+      snapshot: item.snapshot,
+    })),
+  })
+})
+
+router.post(
+  '/managed-schemes/:id/banner',
+  schemeBannerUpload.single('banner'),
+  async (request, response) => {
+    const context = await itdaContext(request)
+    const scheme = await Scheme.findOne({
+      _id: validId(request.params.id, 'scheme'),
+      ownerItdaId: context.id,
+    })
+    if (!scheme) throw httpError(404, 'Scheme not found in your assigned ITDA.')
+    if (!['draft', 'rejected'].includes(scheme.status)) {
+      throw httpError(409, 'Only draft or rejected schemes can change their banner.')
+    }
+    const { previous } = await replaceSchemeBanner(scheme, request.file)
+    await recordSchemeVersion(scheme, request.user, 'updated', 'Scheme banner updated.')
+    await removeReplacedBanner(previous)
+    await auditSchemeAction(request, 'itda.scheme.banner.update', scheme, null, {
+      version: scheme.version,
+    })
+    return response.json({ scheme })
+  },
+)
+
+router.get('/managed-schemes/:id/banner', async (request, response) => {
+  const context = await itdaContext(request)
+  const scheme = await Scheme.findOne({
+    _id: validId(request.params.id, 'scheme'),
+    ownerItdaId: context.id,
+  }).select('bannerImage')
+  if (!scheme?.bannerImage) throw httpError(404, 'Scheme banner not found.')
+  const file = await readPrivateFile(scheme.bannerImage)
+  if (!file) throw httpError(404, 'Scheme banner not found.')
+  response.set('Content-Type', privateFileContentType(scheme.bannerImage))
+  response.set('Cache-Control', 'private, no-store')
+  response.set('X-Content-Type-Options', 'nosniff')
+  return response.send(file)
+})
+
 router.get('/youth', async (request, response) => {
   const context = await itdaContext(request)
   const page = positiveInt(request.query.page, 1)
@@ -521,14 +834,24 @@ router.get('/youth', async (request, response) => {
   }
 
   const locationClauses = userLocationClauses({ mandal, village })
-  const profileQuery = { itdaId: context.id }
+  const profileQuery = profileItdaClause(context)
   if (mandal) {
-    if (!mandal.record) profileQuery.userId = { $in: [] }
-    else profileQuery.mandal = mandal.record._id
+    const aliases = locationAliases(mandal)
+    const mandalClauses = [
+      { 'profileData.mandalId': { $in: aliases } },
+      { 'profileData.mandal': new RegExp(`^${escapeRegex(mandal.name)}$`, 'i') },
+    ]
+    if (mandal.record) mandalClauses.push({ mandal: mandal.record._id })
+    profileQuery.$and = [...(profileQuery.$and || []), { $or: mandalClauses }]
   }
   if (village) {
-    if (!village.record) profileQuery.userId = { $in: [] }
-    else profileQuery.village = village.record._id
+    const aliases = locationAliases(village)
+    const villageClauses = [
+      { 'profileData.villageId': { $in: aliases } },
+      { 'profileData.village': new RegExp(`^${escapeRegex(village.name)}$`, 'i') },
+    ]
+    if (village.record) villageClauses.push({ village: village.record._id })
+    profileQuery.$and = [...(profileQuery.$and || []), { $or: villageClauses }]
   }
   const profileIds = await StudentProfile.distinct('userId', profileQuery)
   const directScopeBranches = [
@@ -653,7 +976,10 @@ router.get('/certificates', async (request, response) => {
     const expression = new RegExp(escapeRegex(request.query.q.trim()), 'i')
     const area = await studentAreaFilter(context)
     const students = await User.distinct('_id', {
-      $and: [area, { $or: [{ fullName: expression }, { name: expression }, { mobile: expression }] }],
+      $and: [
+        area,
+        { $or: [{ fullName: expression }, { name: expression }, { mobile: expression }] },
+      ],
     })
     filter.$or = [{ certificateNumber: expression }, { userId: { $in: students } }]
   }
@@ -722,6 +1048,13 @@ router.patch('/certificates/:id/verification', async (request, response) => {
   if (status === 'rejected' && !rejectionReason) {
     throw httpError(400, 'Provide a reason when rejecting a certificate.')
   }
+  const student = await User.findById(certificate.userId)
+  const previousCertificates = await EligibilityCertificate.find({
+    userId: certificate.userId,
+  }).lean()
+  const previousEligibility = student
+    ? calculateCertificateEligibility(student, previousCertificates).status
+    : null
   const before = { verificationStatus: certificate.verificationStatus }
   certificate.verificationStatus = status
   certificate.rejectionReason = status === 'rejected' ? rejectionReason : ''
@@ -736,6 +1069,33 @@ router.patch('/certificates/:id/verification', async (request, response) => {
     before,
     { verificationStatus: status, rejectionReason: certificate.rejectionReason },
   )
+  if (status === 'approved' && student && previousEligibility !== 'eligible') {
+    const updatedCertificates = previousCertificates.map((item) =>
+      String(item._id) === String(certificate._id)
+        ? { ...item, verificationStatus: 'approved', reviewedAt: certificate.reviewedAt }
+        : item,
+    )
+    const currentEligibility = calculateCertificateEligibility(student, updatedCertificates).status
+    if (currentEligibility === 'eligible') {
+      try {
+        await sendNotificationToUser({
+          userId: student._id,
+          title: 'You are eligible',
+          message:
+            'Your verified certificate and profile meet the eligibility requirements. Please review the official notice before applying.',
+          type: 'eligibility',
+          target: { event: 'certificate_eligibility', status: 'eligible' },
+          createdBy: request.user._id,
+          app: request.app,
+        })
+      } catch (error) {
+        logger.error('Could not record the student eligibility notification.', {
+          studentId: String(student._id),
+          message: error.message,
+        })
+      }
+    }
+  }
   return response.json({ certificate: adminCertificateRecord(certificate.toObject()) })
 })
 
@@ -794,11 +1154,12 @@ async function findScopedApplication(context, id) {
   const application = await Application.findOne({ _id: applicationId, itdaId: context.id })
     .populate(
       'studentId',
-      'fullName name mobile email dateOfBirth age gender district mandal village',
+      'fullName name mobile email dateOfBirth age gender district mandal village qualification specialization experience skills interests',
     )
     .populate('schemeId', 'title requiredDocuments')
     .populate('statusHistory.by', 'fullName name role')
     .populate('remarks.by', 'fullName name role')
+    .populate('decisionNotification.releasedBy', 'fullName name')
     .lean()
   if (!application) throw httpError(404, 'Application not found.')
   const [documents, profiles] = await Promise.all([
@@ -810,11 +1171,23 @@ async function findScopedApplication(context, id) {
       ? profileMap(context, [application.studentId._id])
       : Promise.resolve(new Map()),
   ])
+  const decisionNotificationSent =
+    ['state_approved', 'state_rejected'].includes(application.status) &&
+    (application.decisionNotification?.status === application.status ||
+      Boolean(
+        await Notification.exists({
+          recipientId: application.studentId?._id,
+          type: 'application_status',
+          'target.applicationId': String(application._id),
+          'target.status': application.status,
+        }),
+      ))
   return {
     ...application,
     documents,
+    decisionNotificationSent,
     studentProfile: application.studentId
-      ? profiles.get(String(application.studentId._id)) || null
+      ? adminStudentProfile(profiles.get(String(application.studentId._id)), application.studentId)
       : null,
   }
 }
@@ -859,6 +1232,15 @@ router.patch('/documents/:docId/verify', async (request, response) => {
     { verifiedStatus: document.verifiedStatus, remark: document.remark },
     { verifiedStatus: updated.verifiedStatus, remark: updated.remark },
   )
+  publishDocumentVerified(request, {
+    document: updated,
+    application: {
+      _id: application._id,
+      applicationNo: application.applicationNo,
+      studentId: application.studentId,
+      itdaId: context.id,
+    },
+  })
   if (application.status === 'submitted') {
     await transitionApplication({
       application,
@@ -868,6 +1250,14 @@ router.patch('/documents/:docId/verify', async (request, response) => {
       action: 'itda.application.start_review',
       filter: { itdaId: context.id },
       idempotent: true,
+    })
+  } else {
+    emitApplicationChanged(request, {
+      _id: application._id,
+      applicationNo: application.applicationNo,
+      status: application.status,
+      updatedAt: updated.updatedAt,
+      itdaId: context.id,
     })
   }
   return response.json({
@@ -953,6 +1343,130 @@ router.patch('/applications/:id/forward', async (request, response) => {
   })
 })
 
+router.post('/applications/:id/release-notification', async (request, response) => {
+  const context = await itdaContext(request)
+  const applicationId = validId(request.params.id, 'application')
+  const current = await Application.findOne({
+    _id: applicationId,
+    itdaId: context.id,
+    status: { $in: ['state_approved', 'state_rejected'] },
+  }).select('applicationNo studentId itdaId status statusHistory decisionNotification')
+  if (!current) {
+    throw httpError(409, 'Only applications with a State decision can be sent to the student.')
+  }
+
+  const existingNotification = await Notification.exists({
+    recipientId: current.studentId,
+    type: 'application_status',
+    'target.applicationId': String(current._id),
+    'target.status': current.status,
+  })
+  if (current.decisionNotification?.status === current.status || existingNotification) {
+    throw httpError(409, 'The student has already been notified of this State decision.')
+  }
+
+  const previousNotification =
+    current.decisionNotification?.toObject?.() || current.decisionNotification || null
+  const releasedAt = new Date()
+  const claimed = await Application.findOneAndUpdate(
+    {
+      _id: current._id,
+      itdaId: context.id,
+      status: current.status,
+      $or: [
+        { 'decisionNotification.status': { $ne: current.status } },
+        { 'decisionNotification.status': { $exists: false } },
+      ],
+    },
+    {
+      $set: {
+        decisionNotification: {
+          status: current.status,
+          releasedAt,
+          releasedBy: request.user._id,
+        },
+      },
+    },
+    { new: true, runValidators: true },
+  )
+  if (!claimed) {
+    throw httpError(409, 'This application changed before its notification could be released.')
+  }
+
+  const approved = current.status === 'state_approved'
+  const decisionRemark = [...(current.statusHistory || [])]
+    .reverse()
+    .find((entry) => entry.status === current.status)?.remark
+  const title = approved ? 'Application approved by the State' : 'Application rejected by the State'
+  const message = [
+    `The State ${approved ? 'approved' : 'rejected'} application ${current.applicationNo}.`,
+    decisionRemark ? `State decision: ${decisionRemark}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  try {
+    await sendNotificationToUser({
+      userId: current.studentId,
+      title,
+      message,
+      type: 'application_status',
+      target: {
+        applicationId: String(current._id),
+        status: current.status,
+        releaseSource: 'itda',
+      },
+      createdBy: request.user._id,
+      app: request.app,
+    })
+  } catch (error) {
+    const rollback = previousNotification
+      ? {
+          $set: { decisionNotification: previousNotification },
+        }
+      : { $unset: { decisionNotification: 1 } }
+    const restored = await Application.updateOne(
+      {
+        _id: current._id,
+        status: current.status,
+        'decisionNotification.releasedAt': releasedAt,
+      },
+      rollback,
+    )
+    if (restored.modifiedCount !== 1) {
+      const rollbackError = new Error(
+        'Notification delivery failed and the release record could not be restored.',
+        { cause: error },
+      )
+      rollbackError.status = 500
+      throw rollbackError
+    }
+    throw error
+  }
+
+  await writeAudit(
+    request,
+    'itda.application.decision_notification.release',
+    'Application',
+    current._id,
+    previousNotification,
+    { status: current.status, releasedAt },
+  )
+  const events = createEventBuffer()
+  await queueApplicationStatusChanged(events, claimed, {
+    fromStatus: previousNotification?.status || 'itda_verified',
+    source: request,
+    includeStudent: true,
+  })
+  events.flush(request)
+  emitApplicationChanged(request, claimed)
+  return response.json({
+    applicationId: String(current._id),
+    status: current.status,
+    releasedAt,
+  })
+})
+
 router.get('/beneficiaries', async (request, response) => {
   const context = await itdaContext(request)
   const page = positiveInt(request.query.page, 1)
@@ -1020,36 +1534,17 @@ async function createBulkNotifications(request, recipients, values, target) {
       isActive: true,
       isVerified: true,
     })
-      .select('_id')
+      .select('_id email mobile notificationPreferences')
       .lean()
     if (!activeRecipients.length) continue
-    const now = new Date()
-    const notifications = await Notification.insertMany(
-      activeRecipients.map(({ _id }) => ({
-        userId: _id,
-        recipientId: _id,
-        title: values.title,
-        message: values.message,
-        type: 'itda_announcement',
-        target,
-        createdBy: request.user._id,
-        createdAt: now,
-        updatedAt: now,
-      })),
-    )
-    recipientCount += notifications.length
-    const io = request.app.get('io')
-    if (io) {
-      for (const notification of notifications) {
-        io.to(`user:${notification.recipientId}`).emit('notification:new', {
-          id: String(notification._id),
-          title: notification.title,
-          message: notification.message,
-          createdAt: notification.createdAt,
-          isRead: false,
-        })
-      }
-    }
+    recipientCount += await notifyUsers({
+      users: activeRecipients,
+      ...values,
+      type: 'itda_announcement',
+      target,
+      createdBy: request.user._id,
+      app: request.app,
+    })
   }
   return recipientCount
 }
@@ -1095,5 +1590,8 @@ router.post('/notifications', async (request, response) => {
   )
   return response.status(201).json({ recipientCount, target })
 })
+
+// Workflow extension routes (404 unless WORKFLOW_EXTENSIONS_ENABLED=true).
+router.use(itdaWorkflowRoutes(itdaContext))
 
 export default router

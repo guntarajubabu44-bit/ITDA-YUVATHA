@@ -1,13 +1,17 @@
 import Application from '../models/Application.js'
 import AuditLog from '../models/AuditLog.js'
 import { sendNotificationToUser } from './notificationService.js'
-
-export const applicationTransitions = Object.freeze({
-  submitted: ['under_itda_review'],
-  under_itda_review: ['itda_verified', 'itda_rejected', 'more_info_needed'],
-  itda_verified: ['state_approved', 'state_rejected'],
-  more_info_needed: ['submitted'],
-})
+import { sessionOptions, withOptionalTransaction } from './transactions.js'
+import {
+  createEventBuffer,
+  queueApplicationCreated,
+  queueApplicationStatusChanged,
+} from '../realtime/index.js'
+import {
+  applicationTransitions,
+  assertValidApplicationTransition,
+  isValidApplicationTransition,
+} from '@yuvatha/shared/application'
 
 const notificationCopy = {
   submitted: ['Application submitted', 'Your application has been submitted.'],
@@ -26,15 +30,25 @@ const notificationCopy = {
     'More information needed',
     'The ITDA requested more information for your application.',
   ],
+  withdrawn: ['Application withdrawn', 'You withdrew your application.'],
 }
 
-export function isValidApplicationTransition(fromStatus, toStatus) {
-  return applicationTransitions[fromStatus]?.includes(toStatus) || false
-}
+export { applicationTransitions, assertValidApplicationTransition, isValidApplicationTransition }
 
-export function assertValidApplicationTransition(fromStatus, toStatus) {
-  if (!isValidApplicationTransition(fromStatus, toStatus)) {
-    const error = new Error(`Application status cannot change from ${fromStatus} to ${toStatus}.`)
+export function assertCanOverrideStateDecision(role, fromStatus, toStatus) {
+  if (role !== 'super_admin') {
+    const error = new Error('Only a Super Admin can override a State decision.')
+    error.status = 403
+    throw error
+  }
+  if (
+    !['state_approved', 'state_rejected'].includes(fromStatus) ||
+    !['state_approved', 'state_rejected'].includes(toStatus) ||
+    fromStatus === toStatus
+  ) {
+    const error = new Error(
+      'Choose a different State decision for an application with a final decision.',
+    )
     error.status = 409
     throw error
   }
@@ -54,6 +68,29 @@ function auditValues(request, actor, application, fromStatus, toStatus, remark) 
   }
 }
 
+// Deprecated: the 'application:changed' event for older admin clients.
+export function emitApplicationChanged(request, application) {
+  const io = request?.app?.get?.('io')
+  if (!io || !application) return
+
+  const itdaIds = [
+    application.itdaId?._id || application.itdaId,
+    request?.adminScope?.itdaId,
+    request?.adminScope?.itdaCode,
+  ]
+    .filter(Boolean)
+    .map(String)
+  const payload = {
+    applicationId: String(application._id),
+    applicationNo: application.applicationNo,
+    status: application.status,
+    updatedAt: application.updatedAt || null,
+  }
+  for (const itdaId of new Set(itdaIds)) {
+    io.to(`itda:${itdaId}`).emit('application:changed', payload)
+  }
+}
+
 export async function transitionApplication({
   application,
   toStatus,
@@ -63,6 +100,7 @@ export async function transitionApplication({
   action,
   filter = {},
   idempotent = false,
+  notifyStudent = true,
 }) {
   const fromStatus = application.status
   assertValidApplicationTransition(fromStatus, toStatus)
@@ -75,11 +113,21 @@ export async function transitionApplication({
       ...(remark ? { remarks: { by: actor._id, at, remark } } : {}),
     },
   }
-  const updated = await Application.findOneAndUpdate(
-    { _id: application._id, status: fromStatus, ...filter },
-    update,
-    { new: true, runValidators: true },
-  )
+  const audit = auditValues(request, actor, application, fromStatus, toStatus, remark)
+  if (action) audit.action = action
+  // The status change and its audit entry commit together when transactions are enabled.
+  const updated = await withOptionalTransaction(async (session) => {
+    const result = await Application.findOneAndUpdate(
+      { _id: application._id, status: fromStatus, ...filter },
+      update,
+      sessionOptions(session, { new: true, runValidators: true }),
+    )
+    if (result) {
+      if (session) await AuditLog.create([audit], { session })
+      else await AuditLog.create(audit)
+    }
+    return result
+  })
 
   if (!updated) {
     if (idempotent) {
@@ -91,22 +139,80 @@ export async function transitionApplication({
     throw error
   }
 
-  const audit = auditValues(request, actor, application, fromStatus, toStatus, remark)
-  if (action) audit.action = action
-  await AuditLog.create(audit)
-
-  const [title, defaultMessage] = notificationCopy[toStatus]
-  await sendNotificationToUser({
-    userId: updated.studentId,
-    title,
-    message: remark ? `${defaultMessage} ${remark}` : defaultMessage,
-    type: 'application_status',
-    target: { applicationId: String(updated._id), status: toStatus },
-    createdBy: actor._id,
-    app: request?.app,
+  const events = createEventBuffer()
+  await queueApplicationStatusChanged(events, updated, {
+    fromStatus,
+    automatic: String(action || '').startsWith('system.'),
+    source: request,
+    includeStudent: notifyStudent,
   })
+  // State decisions stay in admin rooms until the ITDA releases the result to the student.
+  events.flush(request)
+
+  if (notifyStudent) {
+    const [title, defaultMessage] = notificationCopy[toStatus]
+    await sendNotificationToUser({
+      userId: updated.studentId,
+      title,
+      message: remark ? `${defaultMessage} ${remark}` : defaultMessage,
+      type: 'application_status',
+      target: { applicationId: String(updated._id), status: toStatus },
+      createdBy: actor._id,
+      app: request?.app,
+    })
+  }
+  emitApplicationChanged(request, updated)
 
   return { application: updated, transitioned: true }
+}
+
+export async function overrideStateDecision({
+  application,
+  toStatus,
+  actor,
+  request,
+  remark,
+  filter = {},
+}) {
+  assertCanOverrideStateDecision(actor.role, application.status, toStatus)
+  const fromStatus = application.status
+  const at = new Date()
+  const audit = auditValues(request, actor, application, fromStatus, toStatus, remark)
+  audit.action = 'super_admin.application.decision_override'
+  const updated = await withOptionalTransaction(async (session) => {
+    const result = await Application.findOneAndUpdate(
+      { _id: application._id, status: fromStatus, ...filter },
+      {
+        $set: { status: toStatus },
+        $push: {
+          statusHistory: { status: toStatus, by: actor._id, at, remark },
+          remarks: { by: actor._id, at, remark },
+        },
+      },
+      sessionOptions(session, { new: true, runValidators: true }),
+    )
+    if (result) {
+      if (session) await AuditLog.create([audit], { session })
+      else await AuditLog.create(audit)
+    }
+    return result
+  })
+
+  if (!updated) {
+    const error = new Error('The application has already been updated.')
+    error.status = 409
+    throw error
+  }
+
+  const events = createEventBuffer()
+  await queueApplicationStatusChanged(events, updated, {
+    fromStatus,
+    source: request,
+    includeStudent: false,
+  })
+  events.flush(request)
+  emitApplicationChanged(request, updated)
+  return updated
 }
 
 export async function recordApplicationSubmission({ application, actor, request }) {
@@ -136,4 +242,8 @@ export async function recordApplicationSubmission({ application, actor, request 
     createdBy: actor._id,
     app: request?.app,
   })
+  const events = createEventBuffer()
+  queueApplicationCreated(events, application)
+  events.flush(request)
+  emitApplicationChanged(request, application)
 }

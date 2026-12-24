@@ -85,7 +85,7 @@ export default function ApplicationDetailPage() {
 
       <div className="no-print flex flex-col gap-3 sm:flex-row">
         <Button type="button" variant="outline" onClick={printAcknowledgement}><Printer className="h-4 w-4" aria-hidden="true" />{t('youth.downloadAcknowledgement')}</Button>
-        {application.status === 'applied' && <Button type="button" variant="danger" onClick={() => setConfirmWithdraw(true)}>{t('youth.withdraw')}</Button>}
+        {['applied', 'submitted', 'more_info_needed'].includes(application.status) && <Button type="button" variant="danger" onClick={() => setConfirmWithdraw(true)}>{t('youth.withdraw')}</Button>}
       </div>
       {withdrawMutation.isSuccess && <Toast title={t('youth.withdrawnTitle')}>{t('youth.withdrawnBody')}</Toast>}
       {withdrawMutation.isError && <p role="alert" className="text-sm text-red-700">{withdrawMutation.error?.userMessage || t('errors.network')}</p>}

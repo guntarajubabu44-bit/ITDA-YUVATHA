@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { fetchItdaApplications } from './api'
+import { fetchItdaApplications, forwardItdaApplication } from './api'
+import { canForward } from './review-desk/reviewDesk'
 import {
   EmptyState,
   ErrorNotice,
@@ -29,10 +30,13 @@ function statusLabel(status = '') {
 }
 
 export default function ItdaAdminApplicationsPage() {
+  const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
+  const [actionError, setActionError] = useState('')
+  const [actionSuccess, setActionSuccess] = useState('')
   useEffect(() => {
     const timer = window.setTimeout(() => setSearchTerm(search.trim()), 250)
     return () => window.clearTimeout(timer)
@@ -47,6 +51,24 @@ export default function ItdaAdminApplicationsPage() {
     queryKey: ['itda-admin', 'applications', params],
     queryFn: () => fetchItdaApplications(params),
   })
+  const forwardMutation = useMutation({
+    mutationFn: (id) => forwardItdaApplication(id, { action: 'forward', remark: '' }),
+    onSuccess: async (application) => {
+      setActionError('')
+      setActionSuccess(`Application ${application.applicationNo} forwarded to the State.`)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['itda-admin', 'applications'] }),
+        queryClient.invalidateQueries({ queryKey: ['itda-admin', 'overview'] }),
+      ])
+    },
+    onError: (error) => {
+      setActionSuccess('')
+      setActionError(
+        error.userMessage || error.response?.data?.message || error.message ||
+          'Unable to forward this application.',
+      )
+    },
+  })
 
   return (
     <>
@@ -55,6 +77,16 @@ export default function ItdaAdminApplicationsPage() {
         description="Review scheme applications assigned to your ITDA, verify submitted documents, and forward complete files to the State Admin."
       />
       <ErrorNotice error={applications.error} onRetry={() => applications.refetch()} />
+      {actionSuccess && (
+        <p role="status" className="mb-4 rounded-xl bg-green-50 p-4 text-sm text-green-800">
+          {actionSuccess}
+        </p>
+      )}
+      {actionError && (
+        <p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">
+          {actionError}
+        </p>
+      )}
       <Panel title="Filters">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={labelClass}>
@@ -105,7 +137,7 @@ export default function ItdaAdminApplicationsPage() {
                 'Mandal / village',
                 'Documents',
                 'Status',
-                '',
+                'Actions',
               ]}
             >
               {applications.data.items.map((application) => (
@@ -137,12 +169,57 @@ export default function ItdaAdminApplicationsPage() {
                     </span>
                   </TableCell>
                   <TableCell>
-                    <Link
-                      to={`/itda-admin/applications/${encodeURIComponent(application.id)}`}
-                      className="whitespace-nowrap font-bold text-forest-800 underline-offset-2 hover:underline"
-                    >
-                      Review documents
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Link
+                        to={`/itda-admin/applications/${encodeURIComponent(application.id)}`}
+                        className="whitespace-nowrap font-bold text-forest-800 underline-offset-2 hover:underline"
+                      >
+                        Review documents
+                      </Link>
+                      {['submitted', 'under_itda_review', 'more_info_needed'].includes(
+                        application.status,
+                      ) && (
+                        <button
+                          type="button"
+                          disabled={!canForward(application) || forwardMutation.isPending}
+                          title={
+                            canForward(application)
+                              ? undefined
+                              : application.status === 'submitted'
+                                ? 'Verify a document to start ITDA review.'
+                                : application.status === 'more_info_needed'
+                                  ? 'The student must resubmit the requested information first.'
+                                  : application.documentCount === 0
+                                    ? 'The student must upload at least one document.'
+                                    : 'Verify every submitted document before forwarding.'
+                          }
+                          onClick={() => {
+                            setActionError('')
+                            setActionSuccess('')
+                            forwardMutation.mutate(application.id)
+                          }}
+                          className="min-h-10 whitespace-nowrap rounded-lg bg-forest-800 px-3 text-xs font-bold text-white hover:bg-forest-900 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {forwardMutation.isPending && forwardMutation.variables === application.id
+                            ? 'Forwarding…'
+                            : 'Forward to State'}
+                        </button>
+                      )}
+                    </div>
+                    {['submitted', 'under_itda_review', 'more_info_needed'].includes(
+                      application.status,
+                    ) &&
+                      !canForward(application) && (
+                        <p className="mt-1 text-xs text-slate-500">
+                          {application.status === 'submitted'
+                            ? 'Verify a document to start ITDA review.'
+                            : application.status === 'more_info_needed'
+                              ? 'Waiting for the student to resubmit.'
+                              : application.documentCount === 0
+                                ? 'At least one student document is required.'
+                                : 'Verify all documents before forwarding.'}
+                        </p>
+                      )}
                   </TableCell>
                 </tr>
               ))}

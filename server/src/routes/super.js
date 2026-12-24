@@ -13,17 +13,33 @@ import State from '../models/State.js'
 import StudentProfile from '../models/StudentProfile.js'
 import User from '../models/User.js'
 import Village from '../models/Village.js'
-import { notifyUsers } from '../services/notificationService.js'
-import { normalizeMobile } from '../utils/auth.js'
+import { emitAdminAccountsChanged } from '../services/adminEvents.js'
+import { generateAdminLoginId } from '../services/adminCredentials.js'
+import { normalizeAdminMobile } from '../utils/auth.js'
+import { superWorkflowRoutes } from './workflowExtension.js'
+import SchemeHistory from '../models/SchemeHistory.js'
+import { publishSchemeChanged } from '../realtime/index.js'
+import {
+  recordDeletedSchemeVersion,
+  recordSchemeVersion,
+  replaceSchemeBanner,
+  removeReplacedBanner,
+  publishSchemeNotification,
+  stampSchemeSourceVerification,
+  schemeBannerUpload,
+  schemeFields,
+} from '../services/schemeManagement.js'
 
 const router = Router()
 const studentRoles = ['student', 'youth']
 const adminRoles = ['state_admin', 'itda_admin']
+const manageableAdminRoles = [...adminRoles, 'super_admin']
 const maxPageSize = 100
 
 router.use((request, response, next) => {
   if (
     ['POST', 'PATCH', 'PUT'].includes(request.method) &&
+    !request.is('multipart/form-data') &&
     (!request.body || typeof request.body !== 'object' || Array.isArray(request.body))
   ) {
     return response.status(400).json({ message: 'Provide a JSON object in the request body.' })
@@ -63,24 +79,6 @@ function validId(value, label) {
   return new mongoose.Types.ObjectId(value)
 }
 
-function listValues(value, label, allowed) {
-  if (value === undefined) return []
-  if (!Array.isArray(value) || value.length > 100) {
-    throw httpError(400, `${label} must be a list of at most 100 values.`)
-  }
-  const values = [
-    ...new Set(
-      value.map((item) =>
-        requiredText(item instanceof mongoose.Types.ObjectId ? String(item) : item, label, 120),
-      ),
-    ),
-  ]
-  if (allowed && values.some((item) => !allowed.includes(item))) {
-    throw httpError(400, `${label} contains an unsupported value.`)
-  }
-  return values
-}
-
 function pagination(query) {
   const page = Math.max(1, Number.parseInt(query.page, 10) || 1)
   const limit = Math.min(maxPageSize, Math.max(1, Number.parseInt(query.limit, 10) || 20))
@@ -91,6 +89,7 @@ function publicAdmin(user) {
   return {
     id: String(user._id),
     name: user.fullName || user.name,
+    loginId: user.loginId || '',
     email: user.email || '',
     mobile: user.mobile,
     role: user.role,
@@ -99,6 +98,9 @@ function publicAdmin(user) {
     assignedStateName: user.assignedState?.name || '',
     assignedItda: user.assignedItda ? String(user.assignedItda._id || user.assignedItda) : null,
     assignedItdaName: user.assignedItda?.name || user.itdaName || '',
+    assignedDistrict: user.assignedItda?.districtId
+      ? String(user.assignedItda.districtId._id || user.assignedItda.districtId)
+      : '',
     lastLogin: user.lastLogin || null,
     createdAt: user.createdAt,
   }
@@ -131,6 +133,12 @@ async function resolveAdminAssignment(role, input) {
   if (!itda || !itda.isActive || !itda.stateId) {
     throw httpError(400, 'Choose an active ITDA with a state assignment.')
   }
+  if (
+    (input.stateId && String(input.stateId) !== String(itda.stateId)) ||
+    (input.districtId && String(input.districtId) !== String(itda.districtId))
+  ) {
+    throw httpError(400, 'The selected ITDA does not belong to the chosen state and district.')
+  }
   const state = await State.findOne({ _id: itda.stateId, isActive: true })
   if (!state) throw httpError(400, 'The ITDA must be assigned to an active state.')
   return {
@@ -142,14 +150,15 @@ async function resolveAdminAssignment(role, input) {
 }
 
 function adminFilter(query) {
-  const filter = { role: { $in: adminRoles } }
-  if (adminRoles.includes(query.role)) filter.role = query.role
+  const filter = { role: { $in: manageableAdminRoles } }
+  if (manageableAdminRoles.includes(query.role)) filter.role = query.role
   if (['active', 'blocked'].includes(query.status)) filter.status = query.status
   const search = optionalText(query.search, 'Search', 120)
   if (search) {
     const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     filter.$or = [
       { fullName: { $regex: safeSearch, $options: 'i' } },
+      { loginId: { $regex: safeSearch, $options: 'i' } },
       { email: { $regex: safeSearch, $options: 'i' } },
       { mobile: { $regex: safeSearch, $options: 'i' } },
       { itdaName: { $regex: safeSearch, $options: 'i' } },
@@ -210,7 +219,7 @@ router.get('/admins', async (request, response) => {
   const [users, total] = await Promise.all([
     User.find(filter)
       .populate('assignedState', 'name code')
-      .populate('assignedItda', 'name code')
+      .populate('assignedItda', 'name code districtId')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -226,10 +235,10 @@ router.get('/admins', async (request, response) => {
 router.get('/admins/:id', async (request, response) => {
   const user = await User.findOne({
     _id: validId(request.params.id, 'administrator'),
-    role: { $in: adminRoles },
+    role: { $in: manageableAdminRoles },
   })
     .populate('assignedState', 'name code')
-    .populate('assignedItda', 'name code')
+    .populate('assignedItda', 'name code districtId')
     .lean()
   if (!user) throw httpError(404, 'Administrator not found.')
   return response.json({ user: publicAdmin(user) })
@@ -238,16 +247,12 @@ router.get('/admins/:id', async (request, response) => {
 router.post('/admins', async (request, response) => {
   const { name, email, password, role } = request.body
   const normalizedName = requiredText(name, 'Name', 120)
-  const mobile = normalizeMobile(request.body.mobile)
-  const normalizedEmail = optionalText(email, 'Email', 254).toLowerCase()
-  if (
-    email !== undefined &&
-    normalizedEmail &&
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
-  ) {
+  const mobile = normalizeAdminMobile(request.body.mobile)
+  const normalizedEmail = requiredText(email, 'Email', 254).toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
     throw httpError(400, 'Provide a valid email address.')
   }
-  if (!mobile) throw httpError(400, 'Provide a valid Indian mobile number.')
+  if (!mobile) throw httpError(400, 'Provide a valid mobile number in international format.')
   if (
     typeof password !== 'string' ||
     password.length < 12 ||
@@ -256,15 +261,20 @@ router.post('/admins', async (request, response) => {
     throw httpError(400, 'Password must be at least 12 characters and no more than 72 UTF-8 bytes.')
   }
   const assignment = await resolveAdminAssignment(role, request.body)
+  const status = request.body.status === undefined ? 'active' : request.body.status
+  if (!['active', 'blocked'].includes(status)) {
+    throw httpError(400, 'Status must be active or blocked.')
+  }
   const user = await User.create({
     name: normalizedName,
     fullName: normalizedName,
     email: normalizedEmail || undefined,
     mobile,
+    loginId: await generateAdminLoginId(role),
     passwordHash: await bcrypt.hash(password, 12),
     role,
-    status: 'active',
-    isActive: true,
+    status,
+    isActive: status === 'active',
     isVerified: true,
     ...assignment,
   })
@@ -273,13 +283,14 @@ router.post('/admins', async (request, response) => {
     assignedState: assignment.assignedState,
     assignedItda: assignment.assignedItda,
   })
+  emitAdminAccountsChanged(request)
   return response.status(201).json({ user: publicAdmin(user) })
 })
 
 router.patch('/admins/:id', async (request, response) => {
   const user = await User.findOne({
     _id: validId(request.params.id, 'administrator'),
-    role: { $in: adminRoles },
+    role: { $in: manageableAdminRoles },
   })
   if (!user) throw httpError(404, 'Administrator not found.')
   const before = {
@@ -300,7 +311,7 @@ router.patch('/admins/:id', async (request, response) => {
     user.email = email || undefined
   }
   if (request.body.mobile !== undefined) {
-    const mobile = normalizeMobile(request.body.mobile)
+    const mobile = normalizeAdminMobile(request.body.mobile)
     if (!mobile) throw httpError(400, 'Provide a valid Indian mobile number.')
     user.mobile = mobile
   }
@@ -309,6 +320,9 @@ router.patch('/admins/:id', async (request, response) => {
     request.body.stateId !== undefined ||
     request.body.itdaId !== undefined
   ) {
+    if (user.role === 'super_admin') {
+      throw httpError(400, 'Super Admin role and scope cannot be changed through this form.')
+    }
     const role = request.body.role || user.role
     const assignmentInput = {
       stateId: request.body.stateId || user.assignedState,
@@ -327,17 +341,36 @@ router.patch('/admins/:id', async (request, response) => {
     assignedState: user.assignedState,
     assignedItda: user.assignedItda,
   })
+  emitAdminAccountsChanged(request)
   return response.json({ user: publicAdmin(user) })
 })
 
 router.patch('/admins/:id/status', async (request, response) => {
   const user = await User.findOne({
     _id: validId(request.params.id, 'administrator'),
-    role: { $in: adminRoles },
+    role: { $in: manageableAdminRoles },
   })
   if (!user) throw httpError(404, 'Administrator not found.')
   if (!['active', 'blocked'].includes(request.body.status)) {
     throw httpError(400, 'Status must be active or blocked.')
+  }
+  if (String(user._id) === String(request.user._id) && request.body.status !== user.status) {
+    throw httpError(409, 'You cannot deactivate your own Super Admin account.')
+  }
+  if (
+    user.role === 'super_admin' &&
+    request.body.status === 'blocked' &&
+    user.status !== 'blocked'
+  ) {
+    const activeSuperAdminCount = await User.countDocuments({
+      role: 'super_admin',
+      status: 'active',
+      isActive: true,
+      isVerified: true,
+    })
+    if (activeSuperAdminCount <= 1) {
+      throw httpError(409, 'The last active Super Admin account cannot be deactivated.')
+    }
   }
   const previousStatus = user.status
   user.status = request.body.status
@@ -353,13 +386,14 @@ router.patch('/admins/:id/status', async (request, response) => {
     { status: previousStatus },
     { status: user.status },
   )
+  emitAdminAccountsChanged(request)
   return response.json({ user: publicAdmin(user) })
 })
 
 router.post('/admins/:id/reset-password', async (request, response) => {
   const user = await User.findOne({
     _id: validId(request.params.id, 'administrator'),
-    role: { $in: adminRoles },
+    role: { $in: manageableAdminRoles },
   })
   if (!user) throw httpError(404, 'Administrator not found.')
   const password = request.body.password
@@ -377,20 +411,32 @@ router.post('/admins/:id/reset-password', async (request, response) => {
   user.refreshTokenHash = null
   await user.save()
   await writeAudit(request, 'super.admin.password_reset', 'User', user._id)
+  emitAdminAccountsChanged(request)
   return response.json({ message: 'Administrator password reset. Existing sessions were revoked.' })
 })
 
 router.delete('/admins/:id', async (request, response) => {
-  const user = await User.findOneAndDelete({
+  const user = await User.findOne({
     _id: validId(request.params.id, 'administrator'),
-    role: { $in: adminRoles },
+    role: { $in: manageableAdminRoles },
   })
   if (!user) throw httpError(404, 'Administrator not found.')
+  if (user.role === 'super_admin') {
+    if (String(user._id) === String(request.user._id)) {
+      throw httpError(409, 'You cannot delete your own Super Admin account.')
+    }
+    const superAdminCount = await User.countDocuments({ role: 'super_admin' })
+    if (superAdminCount <= 1) {
+      throw httpError(409, 'The last Super Admin account cannot be deleted.')
+    }
+  }
+  await user.deleteOne()
   await writeAudit(request, 'super.admin.delete', 'User', user._id, {
     name: user.fullName,
     role: user.role,
     mobile: user.mobile,
   })
+  emitAdminAccountsChanged(request)
   return response.json({ deleted: true })
 })
 
@@ -644,104 +690,10 @@ router.delete('/mandals/:id', async (request, response) => {
   return response.json({ deleted: true })
 })
 
-function schemeFields(body, current = {}) {
-  const eligibility =
-    body.eligibility === undefined
-      ? current.eligibility?.toObject?.() || current.eligibility || {}
-      : body.eligibility
-  if (!eligibility || typeof eligibility !== 'object' || Array.isArray(eligibility)) {
-    throw httpError(400, 'Eligibility rules must be an object.')
-  }
-  const min = eligibility.ageRange?.min
-  const max = eligibility.ageRange?.max
-  const ageRange = {}
-  if (min !== undefined && min !== null && min !== '') ageRange.min = Number(min)
-  if (max !== undefined && max !== null && max !== '') ageRange.max = Number(max)
-  if (Object.values(ageRange).some((age) => !Number.isInteger(age) || age < 0 || age > 120)) {
-    throw httpError(400, 'Eligible ages must be whole numbers from 0 to 120.')
-  }
-  const categories = listValues(eligibility.categories, 'Category', ['SC', 'ST', 'BC', 'OC'])
-  const education = listValues(eligibility.education, 'Education')
-  const districts = listValues(eligibility.districts, 'District ID').map((id) =>
-    validId(id, 'district'),
-  )
-  const itdas = listValues(eligibility.itdas, 'ITDA ID').map((id) => validId(id, 'ITDA'))
-  const startDate = body.startDate === undefined ? current.startDate : new Date(body.startDate)
-  const endDate = body.endDate === undefined ? current.endDate : new Date(body.endDate)
-  if (
-    !(startDate instanceof Date) ||
-    Number.isNaN(startDate.getTime()) ||
-    !(endDate instanceof Date) ||
-    Number.isNaN(endDate.getTime())
-  ) {
-    throw httpError(400, 'Provide valid scheme start and end dates.')
-  }
-  if (endDate < startDate)
-    throw httpError(400, 'Scheme end date must be on or after its start date.')
-  const status = body.status === undefined ? current.status || 'draft' : body.status
-  if (!['draft', 'active', 'closed'].includes(status))
-    throw httpError(400, 'Scheme status is invalid.')
-  return {
-    title: body.title === undefined ? current.title : requiredText(body.title, 'Title', 200),
-    description:
-      body.description === undefined
-        ? current.description
-        : requiredText(body.description, 'Description', 10000),
-    department:
-      body.department === undefined
-        ? current.department
-        : requiredText(body.department, 'Department', 160),
-    eligibility: { ageRange, categories, education, districts, itdas },
-    requiredDocuments:
-      body.requiredDocuments === undefined
-        ? current.requiredDocuments || []
-        : listValues(body.requiredDocuments, 'Required document'),
-    startDate,
-    endDate,
-    benefits:
-      body.benefits === undefined
-        ? current.benefits
-        : requiredText(body.benefits, 'Benefits', 3000),
-    status,
-  }
-}
-
-async function publishSchemeNotification(scheme, actorId, request) {
-  const title = `New scheme: ${scheme.title}`
-  const message = `${scheme.title} is now open. Review eligibility and required documents in the student portal.`
-  let afterId = null
-  let createdCount = 0
-  while (true) {
-    const filter = { role: { $in: studentRoles }, isActive: true, isVerified: true }
-    if (afterId) filter._id = { $gt: afterId }
-    const recipients = await User.find(filter)
-      .select('_id email mobile notificationPreferences')
-      .sort({ _id: 1 })
-      .limit(500)
-      .lean()
-    if (!recipients.length) break
-    createdCount += await notifyUsers({
-      users: recipients,
-      title,
-      message,
-      type: 'scheme_published',
-      target: { schemeId: String(scheme._id) },
-      createdBy: actorId,
-      app: request.app,
-      dedupeFilter: {
-        type: 'scheme_published',
-        'target.schemeId': String(scheme._id),
-      },
-    })
-    afterId = recipients[recipients.length - 1]._id
-  }
-  return createdCount
-}
-
 router.get('/schemes', async (request, response) => {
   const { page, limit, skip } = pagination(request.query)
   const filter = {}
-  if (['draft', 'active', 'closed'].includes(request.query.status))
+  if (['draft', 'pending_approval', 'approved', 'rejected', 'active', 'closed'].includes(request.query.status))
     filter.status = request.query.status
   const search = optionalText(request.query.search, 'Search', 120)
   if (search) {
@@ -761,19 +713,48 @@ router.get('/schemes', async (request, response) => {
   })
 })
 
-router.post('/schemes', async (request, response) => {
-  const fields = schemeFields(request.body)
-  const [districts, itdas] = await Promise.all([
+async function validateSchemeReferences(fields) {
+  if (fields.schemeType === 'itda' && !fields.targetItdaId) {
+    throw httpError(400, 'Choose a target ITDA for an ITDA scheme.')
+  }
+  const [districts, itdas, targetItda, ownerItda, targetMandal] = await Promise.all([
     District.countDocuments({ _id: { $in: fields.eligibility.districts } }),
     Itda.countDocuments({ _id: { $in: fields.eligibility.itdas } }),
+    fields.targetItdaId ? Itda.findById(fields.targetItdaId).select('_id').lean() : null,
+    fields.ownerItdaId ? Itda.findById(fields.ownerItdaId).select('_id').lean() : null,
+    fields.targetMandalId
+      ? Mandal.findById(fields.targetMandalId).select('_id itdaId').lean()
+      : null,
   ])
-  if (
-    districts !== fields.eligibility.districts.length ||
-    itdas !== fields.eligibility.itdas.length
-  ) {
+  if (districts !== fields.eligibility.districts.length || itdas !== fields.eligibility.itdas.length) {
     throw httpError(400, 'Eligibility includes an unknown district or ITDA.')
   }
+  if (fields.targetItdaId && !targetItda) throw httpError(400, 'The target ITDA was not found.')
+  if (fields.ownerItdaId && !ownerItda) throw httpError(400, 'The owner ITDA was not found.')
+  if (fields.targetMandalId && !targetMandal) throw httpError(400, 'The target mandal was not found.')
+  if (fields.targetMandalId && !fields.targetItdaId) {
+    throw httpError(400, 'Choose a target ITDA before choosing a target mandal.')
+  }
+  if (
+    fields.targetMandalId &&
+    fields.targetItdaId &&
+    String(targetMandal.itdaId) !== String(fields.targetItdaId)
+  ) {
+    throw httpError(400, 'The target mandal must belong to the target ITDA.')
+  }
+}
+
+router.post('/schemes', async (request, response) => {
+  const fields = stampSchemeSourceVerification(schemeFields(request.body), request.user)
+  if (fields.status === 'active' && !fields.sourceVerified) {
+    throw httpError(409, 'Verify the official scheme source before publishing.')
+  }
+  if (fields.ownerItdaId || ['pending_approval', 'approved', 'rejected'].includes(fields.status)) {
+    throw httpError(400, 'ITDA ownership and State approval status must be set through their scoped workflows.')
+  }
+  await validateSchemeReferences(fields)
   const scheme = await Scheme.create({ ...fields, createdBy: request.user._id })
+  await recordSchemeVersion(scheme, request.user, 'created')
   if (scheme.status === 'active') await publishSchemeNotification(scheme, request.user._id, request)
   await writeAudit(request, 'super.scheme.create', 'Scheme', scheme._id, null, {
     status: scheme.status,
@@ -784,20 +765,35 @@ router.post('/schemes', async (request, response) => {
 router.patch('/schemes/:id', async (request, response) => {
   const scheme = await Scheme.findById(validId(request.params.id, 'scheme'))
   if (!scheme) throw httpError(404, 'Scheme not found.')
-  const before = scheme.toObject()
-  const fields = schemeFields(request.body, scheme)
-  const [districts, itdas] = await Promise.all([
-    District.countDocuments({ _id: { $in: fields.eligibility.districts } }),
-    Itda.countDocuments({ _id: { $in: fields.eligibility.itdas } }),
-  ])
-  if (
-    districts !== fields.eligibility.districts.length ||
-    itdas !== fields.eligibility.itdas.length
-  ) {
-    throw httpError(400, 'Eligibility includes an unknown district or ITDA.')
+  if (scheme.ownerItdaId && !['draft', 'rejected'].includes(scheme.status)) {
+    throw httpError(409, 'ITDA-owned schemes cannot be edited outside their scoped workflow.')
   }
+  if (['pending_approval', 'approved', 'rejected'].includes(request.body.status)) {
+    throw httpError(400, 'State approval status can only be changed through the State review workflow.')
+  }
+  if (
+    scheme.ownerItdaId &&
+    request.body.status !== undefined &&
+    request.body.status !== scheme.status
+  ) {
+    throw httpError(409, 'ITDA-owned schemes must use the State approval workflow before publishing.')
+  }
+  const before = scheme.toObject()
+  const fields = stampSchemeSourceVerification(schemeFields(request.body, scheme), request.user)
+  if (fields.status === 'active' && !fields.sourceVerified) {
+    throw httpError(409, 'Verify the official scheme source before publishing.')
+  }
+  await validateSchemeReferences(fields)
   Object.assign(scheme, fields)
-  await scheme.save()
+  const action = before.status !== scheme.status
+    ? scheme.status === 'active'
+      ? 'published'
+      : scheme.status === 'closed'
+        ? 'closed'
+        : 'updated'
+    : 'updated'
+  await recordSchemeVersion(scheme, request.user, action)
+  if (before.status === 'active' && scheme.status === 'active') publishSchemeChanged(request, scheme)
   if (before.status !== 'active' && scheme.status === 'active') {
     await publishSchemeNotification(scheme, request.user._id, request)
   }
@@ -818,9 +814,15 @@ router.patch('/schemes/:id', async (request, response) => {
 router.post('/schemes/:id/publish', async (request, response) => {
   const scheme = await Scheme.findById(validId(request.params.id, 'scheme'))
   if (!scheme) throw httpError(404, 'Scheme not found.')
+  if (scheme.ownerItdaId && scheme.status !== 'approved') {
+    throw httpError(409, 'An ITDA-owned scheme must be approved by the State before publication.')
+  }
+  if (!scheme.sourceVerified) {
+    throw httpError(409, 'Verify the official scheme source before publishing.')
+  }
   if (scheme.status !== 'active') {
     scheme.status = 'active'
-    await scheme.save()
+    await recordSchemeVersion(scheme, request.user, 'published')
   }
   const notificationsCreated = await publishSchemeNotification(scheme, request.user._id, request)
   await writeAudit(request, 'super.scheme.publish', 'Scheme', scheme._id, null, {
@@ -831,16 +833,55 @@ router.post('/schemes/:id/publish', async (request, response) => {
 
 router.delete('/schemes/:id', async (request, response) => {
   const id = validId(request.params.id, 'scheme')
+  const scheme = await Scheme.findById(id)
+  if (!scheme) throw httpError(404, 'Scheme not found.')
+  if (scheme.status !== 'draft') throw httpError(409, 'Only draft schemes can be deleted.')
   if (await Application.exists({ schemeId: id })) {
     throw httpError(409, 'This scheme has applications and cannot be deleted.')
   }
-  const scheme = await Scheme.findByIdAndDelete(id)
-  if (!scheme) throw httpError(404, 'Scheme not found.')
+  await recordDeletedSchemeVersion(scheme, request.user)
+  await Scheme.deleteOne({ _id: id, status: 'draft' })
+  await removeReplacedBanner(scheme.bannerImage)
   await writeAudit(request, 'super.scheme.delete', 'Scheme', scheme._id, {
     title: scheme.title,
     status: scheme.status,
   })
   return response.json({ deleted: true })
+})
+
+router.get('/schemes/:id/history', async (request, response) => {
+  const id = validId(request.params.id, 'scheme')
+  if (!(await Scheme.exists({ _id: id }))) throw httpError(404, 'Scheme not found.')
+  const items = await SchemeHistory.find({ schemeId: id })
+    .populate('actorId', 'fullName name role')
+    .sort({ version: -1 })
+    .limit(100)
+    .lean()
+  return response.json({
+    items: items.map((item) => ({
+      id: String(item._id),
+      version: item.version,
+      action: item.action,
+      actor: item.actorId?.fullName || item.actorId?.name || 'Administrator',
+      actorRole: item.actorRole,
+      remark: item.remark,
+      createdAt: item.createdAt,
+      snapshot: item.snapshot,
+    })),
+  })
+})
+
+router.post('/schemes/:id/banner', schemeBannerUpload.single('banner'), async (request, response) => {
+  const id = validId(request.params.id, 'scheme')
+  const scheme = await Scheme.findById(id)
+  if (!scheme) throw httpError(404, 'Scheme not found.')
+  const { previous } = await replaceSchemeBanner(scheme, request.file)
+  await recordSchemeVersion(scheme, request.user, 'updated', 'Scheme banner updated.')
+  await removeReplacedBanner(previous)
+  await writeAudit(request, 'super.scheme.banner.update', 'Scheme', scheme._id, null, {
+    version: scheme.version,
+  })
+  return response.json({ scheme })
 })
 
 router.get('/analytics', async (_request, response) => {
@@ -1041,5 +1082,8 @@ router.get('/audit-logs/export.csv', async (request, response) => {
   response.set('Content-Disposition', 'attachment; filename="yuvatha-audit-logs.csv"')
   return response.send([header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n'))
 })
+
+// Workflow extension routes (404 unless WORKFLOW_EXTENSIONS_ENABLED=true).
+router.use(superWorkflowRoutes)
 
 export default router

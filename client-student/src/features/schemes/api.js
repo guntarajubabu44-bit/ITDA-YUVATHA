@@ -89,26 +89,30 @@ export async function fetchStudentApplication(id) {
   return data.application
 }
 
-export async function submitSchemeApplication(schemeId, documents) {
+// options: optional axios settings such as onUploadProgress or signal.
+export async function submitSchemeApplication(schemeId, documents, options = {}) {
   const formData = new FormData()
   formData.append('documentTypes', JSON.stringify(documents.map(({ type }) => type)))
+  formData.append('declaration', String(options.declaration === true))
   documents.forEach(({ file }) => formData.append('documents', file))
+  const requestOptions = { ...options }
+  delete requestOptions.declaration
   const { data } = await api.post(
     `/student/schemes/${encodeURIComponent(schemeId)}/applications`,
     formData,
-    { headers: { 'Content-Type': 'multipart/form-data' } },
+    { ...requestOptions, headers: { 'Content-Type': 'multipart/form-data' } },
   )
   return data.application
 }
 
-export async function reuploadApplicationDocuments(applicationId, documents) {
+export async function reuploadApplicationDocuments(applicationId, documents, options = {}) {
   const formData = new FormData()
   formData.append('documentTypes', JSON.stringify(documents.map(({ type }) => type)))
   documents.forEach(({ file }) => formData.append('documents', file))
   const { data } = await api.post(
     `/student/applications/${encodeURIComponent(applicationId)}/documents`,
     formData,
-    { headers: { 'Content-Type': 'multipart/form-data' } },
+    { ...options, headers: { 'Content-Type': 'multipart/form-data' } },
   )
   return data.application
 }

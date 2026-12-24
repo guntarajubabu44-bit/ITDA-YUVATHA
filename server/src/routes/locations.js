@@ -107,6 +107,11 @@ router.get(
     }
     if (!entry && !itda) return response.status(404).json({ message: 'ITDA not found.' })
     const metadata = entry || staticItda(itda.code)
+    // The registration form requests mandals by the ITDA's database id. When that ITDA
+    // has a published village directory, serve it instead of seeded placeholder mandals.
+    if ([2011, 2025].includes(metadata?.villageData?.year)) {
+      return itemsResponse(response, staticMandalRecords(metadata))
+    }
     if (!itda) return itemsResponse(response, staticMandalRecords(metadata))
     const mandals = await Mandal.find({ itdaId: itda._id }).sort({ name: 1 }).lean()
     if (!mandals.length && metadata) return itemsResponse(response, staticMandalRecords(metadata))

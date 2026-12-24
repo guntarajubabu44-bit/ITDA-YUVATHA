@@ -9,6 +9,14 @@ export function normalizeMobile(value) {
   return `+91${national}`
 }
 
+export function normalizeAdminMobile(value) {
+  const identifier = String(value || '').trim()
+  const indianMobile = normalizeMobile(identifier)
+  if (indianMobile) return indianMobile
+  const internationalMobile = identifier.replace(/[\s().-]/g, '')
+  return /^\+[1-9]\d{7,14}$/.test(internationalMobile) ? internationalMobile : null
+}
+
 export function normalizeLoginIdentifier(value) {
   if (typeof value !== 'string') return null
   const identifier = value.trim()
@@ -68,7 +76,7 @@ export function issueAccessToken(
 export function issueRefreshToken(
   user,
   authType = isAdminRole(user.role) ? 'admin' : 'student',
-  { mfa = false } = {},
+  { mfa = false, rememberMe = false } = {},
 ) {
   return jwt.sign(
     {
@@ -77,12 +85,13 @@ export function issueRefreshToken(
       sessionVersion: user.tokenVersion || 0,
       type: 'refresh',
       mfa,
+      rememberMe,
     },
     config.refreshSecret,
     {
       audience: authType,
       subject: String(user._id),
-      expiresIn: '7d',
+      expiresIn: rememberMe ? '30d' : '7d',
     },
   )
 }
@@ -109,6 +118,7 @@ export function publicUser(user) {
     name: user.fullName,
     role: user.role,
     email: user.email || '',
+    loginId: isAdminRole(user.role) ? user.loginId || '' : '',
     mobile: student ? user.mobile : maskMobile(user.mobile),
     twoFactorEnabled: Boolean(user.totpEnabled),
     itdaId: user.itdaId,

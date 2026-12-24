@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { useAuthStore } from '../../app/store'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import ItdaAdminLayout from '../itda-admin/ItdaAdminLayout'
@@ -11,21 +12,21 @@ const dashboards = [
   {
     role: 'super_admin',
     path: '/super-admin',
-    label: 'Reports & analytics',
+    label: 'Reports',
     navigationName: 'Super Admin navigation',
     Layout: SuperAdminLayout,
   },
   {
     role: 'state_admin',
     path: '/state-admin',
-    label: 'Reports & analytics',
+    label: 'Reports',
     navigationName: 'State Admin navigation',
     Layout: StateAdminLayout,
   },
   {
     role: 'itda_admin',
     path: '/itda-admin',
-    label: 'Reports & analytics',
+    label: 'Reports',
     navigationName: 'ITDA Admin navigation',
     Layout: ItdaAdminLayout,
   },
@@ -60,5 +61,31 @@ describe('separate admin dashboard navigation', () => {
       'href',
       `${dashboard.path}/reports`,
     )
+  })
+
+  it('lets Super Admin collapse and expand the sidebar', async () => {
+    const user = userEvent.setup()
+    useAuthStore.setState({
+      user: { role: 'super_admin', name: 'Yuvatha Admin' },
+    })
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/super-admin" element={<SuperAdminLayout />}>
+          <Route path="reports" element={<h1>Restricted reports</h1>} />
+        </Route>
+      </Routes>,
+      { route: '/super-admin/reports' },
+    )
+
+    const sidebar = screen
+      .getByRole('navigation', { name: 'Super Admin navigation' })
+      .closest('aside')
+    expect(sidebar).toHaveClass('lg:w-72')
+
+    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    expect(sidebar).toHaveClass('lg:w-20')
+    await user.click(screen.getByRole('button', { name: 'Expand sidebar' }))
+    expect(sidebar).toHaveClass('lg:w-72')
   })
 })

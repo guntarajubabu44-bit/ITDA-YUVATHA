@@ -4,6 +4,27 @@ function normalized(value) {
     .toLocaleLowerCase()
 }
 
+function educationMatches(profileEducation, allowedEducation) {
+  if (!allowedEducation?.length) return true
+  const profile = normalized(profileEducation)
+  if (!profile) return false
+  const educationFamily = (value) => {
+    if (/post\s*grad|masters?|m\.?\s*(a|sc|com|tech)|mtech|pg/.test(value)) return 'postgraduate'
+    if (/bachelor|b\.?\s*(a|sc|com|tech)|btech|degree|graduat(e|ion)/.test(value)) return 'degree'
+    if (/diploma|iti|polytechnic/.test(value)) return 'diploma'
+    if (/10th|matric|ssc|class 10|class x/.test(value)) return '10th'
+    if (/12th|intermediate|inter |hsc|plus two|class 12|class xii/.test(value)) return '12th'
+    return ''
+  }
+  return allowedEducation.some((allowed) => {
+    const expected = normalized(allowed)
+    if (profile === expected) return true
+    const profileFamily = educationFamily(profile)
+    const allowedFamily = educationFamily(expected)
+    return Boolean(profileFamily && allowedFamily && profileFamily === allowedFamily)
+  })
+}
+
 function calculateAge(value) {
   if (!value) return null
   const birth = new Date(value)
@@ -54,7 +75,7 @@ export function getSchemeEligibility(profile, scheme) {
   }
   if (
     eligibility.education?.length &&
-    !eligibility.education.some((value) => normalized(value) === normalized(profile.education))
+    !educationMatches(profile.education, eligibility.education)
   ) {
     reasons.push({ key: 'education', allowed: eligibility.education })
   }
@@ -69,6 +90,16 @@ export function getSchemeEligibility(profile, scheme) {
     !eligibility.itdas.some((itda) => sameId(itda, profile.itdaId))
   ) {
     reasons.push({ key: 'itda' })
+  }
+  if (
+    scheme.targetItda?.id &&
+    !eligibility.itdas?.some((itda) => sameId(itda, scheme.targetItda.id)) &&
+    !sameId(scheme.targetItda.id, profile.itdaId)
+  ) {
+    reasons.push({ key: 'itda' })
+  }
+  if (scheme.targetMandal?.id && !sameId(scheme.targetMandal.id, profile.mandalId)) {
+    reasons.push({ key: 'mandal' })
   }
   return { eligible: reasons.length === 0, reasons }
 }

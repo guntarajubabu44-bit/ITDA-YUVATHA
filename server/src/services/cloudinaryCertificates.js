@@ -58,9 +58,14 @@ function validateCertificateFile(file) {
   const signature = file.buffer.subarray(0, 8)
   const valid =
     (file.mimetype === 'application/pdf' && signature.subarray(0, 5).toString() === '%PDF-') ||
-    (file.mimetype === 'image/jpeg' && signature[0] === 0xff && signature[1] === 0xd8 && signature[2] === 0xff) ||
-    (file.mimetype === 'image/png' && signature.equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) )
-  if (!valid) throw httpError(400, 'The file contents do not match the selected certificate format.')
+    (file.mimetype === 'image/jpeg' &&
+      signature[0] === 0xff &&
+      signature[1] === 0xd8 &&
+      signature[2] === 0xff) ||
+    (file.mimetype === 'image/png' &&
+      signature.equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])))
+  if (!valid)
+    throw httpError(400, 'The file contents do not match the selected certificate format.')
 }
 
 export async function uploadCertificateAsset(userId, file) {
@@ -73,7 +78,9 @@ export async function uploadCertificateAsset(userId, file) {
   const publicId = `${folder}/${randomUUID()}${resourceType === 'raw' ? '.pdf' : ''}`
   const params = { public_id: publicId, timestamp, type: 'authenticated', overwrite: 'false' }
   const body = new FormData()
-  const filenameExtension = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' }[mimeType]
+  const filenameExtension = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' }[
+    mimeType
+  ]
   body.set('file', new Blob([file.buffer], { type: mimeType }), `certificate.${filenameExtension}`)
   body.set('api_key', config.cloudinaryApiKey)
   for (const [key, value] of Object.entries(params)) body.set(key, String(value))
@@ -111,7 +118,8 @@ export async function uploadCertificateAsset(userId, file) {
 
 export async function verifyUploadedCertificate({ userId, publicId, resourceType, mimeType }) {
   requireCloudinary()
-  if (!['image', 'raw'].includes(resourceType)) throw httpError(400, 'The uploaded file type is invalid.')
+  if (!['image', 'raw'].includes(resourceType))
+    throw httpError(400, 'The uploaded file type is invalid.')
   const expectedPrefix = `yuvatha/certificates/${userId}/`
   if (typeof publicId !== 'string' || !publicId.startsWith(expectedPrefix)) {
     throw httpError(403, 'The uploaded certificate does not belong to this account.')

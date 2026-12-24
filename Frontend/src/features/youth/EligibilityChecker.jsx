@@ -48,6 +48,10 @@ export default function EligibilityChecker() {
                   {reason.key === 'qualification' && t('youth.reasonQualification', { qualification: t(`opportunities.qualifications.${reason.required}`) })}
                   {reason.key === 'itda' && t('youth.reasonItda')}
                   {reason.key === 'closed' && t('youth.reasonClosed')}
+                  {reason.key === 'profile' && t('youth.reasonProfile')}
+                  {reason.key === 'category' && t('youth.reasonCategory', { allowed: (reason.allowed || []).join(', ') })}
+                  {reason.key === 'education' && t('youth.reasonEducation', { allowed: (reason.allowed || []).join(', ') })}
+                  {reason.key === 'district' && t('youth.reasonDistrict')}
                 </li>
               ))}
             </ul>

@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /student/
+Disallow: /profile
+Disallow: /applications
+Disallow: /apply/
+Disallow: /certificates
+Disallow: /notifications
+Disallow: /notification-preferences

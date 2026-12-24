@@ -10,13 +10,38 @@ export async function fetchStateApplications(params = {}) {
   return data
 }
 
+export async function fetchStateReviewFilters() {
+  const { data } = await api.get('/state/review-filters')
+  return data
+}
+
+export async function fetchStateReviewSummary(params = {}) {
+  const { data } = await api.get('/state/review-summary', { params })
+  return data
+}
+
 export async function fetchStateApplication(id) {
   const { data } = await api.get(`/state/applications/${encodeURIComponent(id)}`)
   return data.application
 }
 
+export async function fetchStateDocumentFile(id) {
+  const { data } = await api.get(`/state/documents/${encodeURIComponent(id)}/file`, {
+    responseType: 'blob',
+  })
+  return data
+}
+
 export async function decideStateApplication(id, values) {
   const { data } = await api.patch(`/state/applications/${encodeURIComponent(id)}/decision`, values)
+  return data.application
+}
+
+export async function overrideStateApplicationDecision(id, values) {
+  const { data } = await api.patch(
+    `/state/applications/${encodeURIComponent(id)}/decision-override`,
+    values,
+  )
   return data.application
 }
 
@@ -40,6 +65,16 @@ export async function downloadStateDistrictReport(format) {
 export async function fetchStateSchemes() {
   const { data } = await api.get('/state/schemes')
   return data.items
+}
+
+export async function fetchSchemeApprovalQueue() {
+  const { data } = await api.get('/state/schemes/approval-queue')
+  return data.items
+}
+
+export async function decideSchemeApproval(id, values) {
+  const { data } = await api.patch(`/state/schemes/${encodeURIComponent(id)}/decision`, values)
+  return data.scheme
 }
 
 export async function createStateNotification(values) {

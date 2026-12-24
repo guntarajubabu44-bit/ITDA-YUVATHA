@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCheck, Settings2, Volume2, VolumeX } from 'lucide-react'
+import { CheckCheck, Volume2, VolumeX } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button, Card, EmptyState, ErrorState, Select } from '../../components/ui'
 import { useAuthStore } from '../../app/store'
 import NotificationCard from './NotificationCard'
+import { notificationCategory } from './notificationCategory'
 import {
   deleteNotification,
   fetchNotifications,
@@ -14,9 +14,11 @@ import {
   markNotificationUnread,
 } from './api'
 import { useNotifications } from './NotificationsProvider'
+import NotificationPreferencesPanel from './NotificationPreferencesPanel'
 
-const FILTER_TABS = ['all', 'training', 'job', 'exam', 'alert']
+const FILTER_TABS = ['all', 'schemes', 'applications', 'training', 'system']
 const PAGE_SIZE = 8
+const emptyItems = []
 export default function NotificationsPage() {
   const { t } = useTranslation()
   const user = useAuthStore((state) => state.user)
@@ -34,7 +36,6 @@ export default function NotificationsPage() {
     enabled: Boolean(user),
     staleTime: 30_000,
   })
-
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
   const updateNotification = useMutation({
     mutationFn: ({ id, isRead }) =>
@@ -44,7 +45,7 @@ export default function NotificationsPage() {
   const markAll = useMutation({ mutationFn: markAllNotificationsRead, onSuccess: refresh })
   const removeNotification = useMutation({ mutationFn: deleteNotification, onSuccess: refresh })
 
-  const items = notificationsQuery.data?.items || []
+  const items = notificationsQuery.data?.items || emptyItems
   const itdaOptions = useMemo(
     () =>
       [
@@ -59,7 +60,7 @@ export default function NotificationsPage() {
   const filteredItems = useMemo(() => {
     const cutoff = dateRange === 'all' ? null : Date.now() - Number(dateRange) * 86_400_000
     return items.filter((item) => {
-      if (category !== 'all' && item.type !== category) return false
+      if (category !== 'all' && notificationCategory(item.type) !== category) return false
       if (itda && item.itdaId !== itda) return false
       if (cutoff && new Date(item.createdAt).getTime() < cutoff) return false
       return true
@@ -128,13 +129,6 @@ export default function NotificationsPage() {
             <CheckCheck className="h-4 w-4" aria-hidden="true" />
             {t('notifications.markAllRead')}
           </Button>
-          <Link
-            to="/notification-preferences"
-            className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-forest-200 px-4 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600"
-          >
-            <Settings2 className="h-4 w-4" aria-hidden="true" />
-            {t('notifications.preferences')}
-          </Link>
         </div>
       </header>
 
@@ -199,6 +193,8 @@ export default function NotificationsPage() {
           })}
         </p>
       </Card>
+
+      <NotificationPreferencesPanel />
 
       {notificationsQuery.isError && (
         <p

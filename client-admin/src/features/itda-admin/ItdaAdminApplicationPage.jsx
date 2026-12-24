@@ -6,6 +6,7 @@ import {
   fetchItdaApplication,
   fetchItdaDocumentFile,
   forwardItdaApplication,
+  releaseItdaDecisionNotification,
   verifyItdaDocument,
 } from './api'
 import {
@@ -24,6 +25,12 @@ function statusLabel(status = '') {
 
 function dateLabel(value) {
   return value ? new Date(value).toLocaleString() : '—'
+}
+
+function profileValue(value) {
+  if (Array.isArray(value)) return value.length ? value.join(', ') : 'Not provided'
+  if (value && typeof value === 'object') return value.name || value.title || 'Not provided'
+  return value === undefined || value === null || value === '' ? 'Not provided' : value
 }
 
 export default function ItdaAdminApplicationPage() {
@@ -65,6 +72,14 @@ export default function ItdaAdminApplicationPage() {
       )
       setFormError('')
       setDecisionRemark('')
+      await refreshApplicationViews()
+    },
+  })
+  const releaseNotificationMutation = useMutation({
+    mutationFn: () => releaseItdaDecisionNotification(id),
+    onSuccess: async () => {
+      setSuccess('The State decision notification was released to the student.')
+      setFormError('')
       await refreshApplicationViews()
     },
   })
@@ -129,6 +144,16 @@ export default function ItdaAdminApplicationPage() {
     }
   }
 
+  const releaseDecisionNotification = async () => {
+    setFormError('')
+    setSuccess('')
+    try {
+      await releaseNotificationMutation.mutateAsync()
+    } catch (error) {
+      setFormError(error.userMessage || error.message || 'Unable to release the notification.')
+    }
+  }
+
   if (applicationQuery.isLoading) {
     return (
       <Panel>
@@ -141,7 +166,7 @@ export default function ItdaAdminApplicationPage() {
     <>
       <PageHeading
         title={application?.applicationNo || 'Document verification'}
-        description="Preview each submitted file, record the verification result, and forward complete applications to the State Admin."
+        description="Review student details and documents, forward complete applications to the State Admin, then release the State decision to the student."
         action={
           <Link
             to="/itda-admin/applications"
@@ -184,8 +209,8 @@ export default function ItdaAdminApplicationPage() {
                   Mandal / village
                 </span>
                 <span className="mt-1 block font-semibold">
-                  {profile?.mandal?.name || student?.mandal || '—'} /{' '}
-                  {profile?.village?.name || student?.village || '—'}
+                  {profile?.mandal?.name || profile?.mandal || student?.mandal || '—'} /{' '}
+                  {profile?.village?.name || profile?.village || student?.village || '—'}
                 </span>
               </p>
               <p>
@@ -196,6 +221,100 @@ export default function ItdaAdminApplicationPage() {
               </p>
             </div>
           </Panel>
+
+          <Panel className="mb-5" title="Student details">
+            <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
+              {[
+                ['Name', student?.fullName || student?.name],
+                ['Mobile', student?.mobile],
+                ['Email', student?.email],
+                [
+                  'Date of birth',
+                  profile?.dateOfBirth || student?.dateOfBirth
+                    ? new Date(profile?.dateOfBirth || student?.dateOfBirth).toLocaleDateString()
+                    : '',
+                ],
+                ['Age', profile?.age ?? student?.age],
+                ['Gender', profile?.gender || student?.gender],
+                ['Category', profile?.category],
+                ['Education / qualification', profile?.education || student?.qualification],
+                ['Specialization', profile?.specialization || student?.specialization],
+                ['District', profile?.district || student?.district],
+                ['Mandal', profile?.mandal || student?.mandal],
+                ['Village', profile?.village || student?.village],
+                ['Address', profile?.address],
+                ['Experience', profile?.experience || student?.experience],
+                ['Skills', profile?.skills || student?.skills],
+                ['Interests', profile?.interests || student?.interests],
+                [
+                  'Profile completion',
+                  profile?.profileCompletePercent === null ||
+                  profile?.profileCompletePercent === undefined
+                    ? ''
+                    : `${profile.profileCompletePercent}%`,
+                ],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                    {label}
+                  </dt>
+                  <dd className="mt-1 break-words text-sm text-slate-900">
+                    {profileValue(value)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Panel>
+
+          {application.applicantSnapshot && (
+            <Panel className="mb-5" title="Details submitted with this application">
+              <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
+                {[
+                  ['Applicant name', application.applicantSnapshot.personal?.fullName],
+                  ['Qualification', application.applicantSnapshot.education?.qualification],
+                  ['Specialization', application.applicantSnapshot.education?.specialization],
+                  ['Category', application.applicantSnapshot.eligibility?.category],
+                  ['Age at submission', application.applicantSnapshot.eligibility?.age],
+                  ['Eligibility checked', application.applicantSnapshot.eligibility?.eligible ? 'Eligible' : 'Not eligible'],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</dt>
+                    <dd className="mt-1 break-words text-sm text-slate-900">{profileValue(value)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Panel>
+          )}
+
+          {['state_approved', 'state_rejected'].includes(application.status) && (
+            <Panel className="mb-5" title="State decision notification">
+              {application.decisionNotificationSent ? (
+                <p className="text-sm text-forest-800">
+                  The student has been notified of this State decision.
+                  {application.decisionNotification?.releasedAt
+                    ? ` Released ${dateLabel(application.decisionNotification.releasedAt)}.`
+                    : ''}
+                </p>
+              ) : (
+                <>
+                  <p className="mb-4 text-sm leading-6 text-slate-700">
+                    The State decision is ready. Releasing it sends an in-app notification and any
+                    configured email or SMS notification to this student.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={releaseDecisionNotification}
+                    disabled={releaseNotificationMutation.isPending}
+                    className="min-h-11 rounded-xl bg-forest-800 px-5 text-sm font-bold text-white hover:bg-forest-900 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {releaseNotificationMutation.isPending
+                      ? 'Releasing notification…'
+                      : 'Release decision to student'}
+                  </button>
+                </>
+              )}
+            </Panel>
+          )}
 
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(340px,0.8fr)]">
             <Panel title={selectedDocument?.type || 'Document preview'}>

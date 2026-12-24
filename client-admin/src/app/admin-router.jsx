@@ -19,6 +19,7 @@ const StateAdminOverviewPage = lazy(() => import('../features/state-admin/StateA
 const StateAdminApplicationsPage = lazy(
   () => import('../features/state-admin/StateAdminApplicationsPage'),
 )
+const StateAdminSchemesPage = lazy(() => import('../features/state-admin/StateAdminSchemesPage'))
 const StateAdminApplicationPage = lazy(
   () => import('../features/state-admin/StateAdminApplicationPage'),
 )
@@ -35,6 +36,7 @@ const ItdaAdminYouthPage = lazy(() => import('../features/itda-admin/ItdaAdminYo
 const ItdaAdminApplicationsPage = lazy(
   () => import('../features/itda-admin/ItdaAdminApplicationsPage'),
 )
+const ItdaAdminSchemesPage = lazy(() => import('../features/itda-admin/ItdaAdminSchemesPage'))
 const ItdaAdminCertificatesPage = lazy(
   () => import('../features/itda-admin/ItdaAdminCertificatesPage'),
 )
@@ -47,6 +49,7 @@ const ItdaAdminBeneficiariesPage = lazy(
 const ItdaAdminNotificationsPage = lazy(
   () => import('../features/itda-admin/ItdaAdminNotificationsPage'),
 )
+const ItdaAdminCallsPage = lazy(() => import('../features/itda-admin/ItdaAdminCallsPage'))
 const ReportPage = lazy(() => import('../features/reports/ReportPage'))
 const AdminDashboardPage = lazy(() => import('../features/admin/AdminDashboardPage'))
 const AdminYouthPage = lazy(() => import('../features/admin/AdminYouthPage'))
@@ -58,6 +61,13 @@ const AdminUsersPage = lazy(() => import('../features/admin/AdminUsersPage'))
 const AdminAuditPage = lazy(() => import('../features/admin/AdminAuditPage'))
 const AdminLocationsPage = lazy(() => import('../features/admin/AdminLocationsPage'))
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage'))
+const ReviewDeskPage = lazy(() => import('../features/itda-admin/review-desk/ReviewDeskPage'))
+const DecisionBoardPage = lazy(
+  () => import('../features/state-admin/decision-board/DecisionBoardPage'),
+)
+const CommandCenterPage = lazy(
+  () => import('../features/super-admin/command-center/CommandCenterPage'),
+)
 
 function RouteFallback() {
   return (
@@ -80,9 +90,11 @@ export default function AdminRouter() {
           <Route path="/admin/activate" element={<AuthPage />} />
           <Route element={<ProtectedRoute roles={['state_admin']} />}>
             <Route path="/state-admin" element={<StateAdminLayout />}>
-              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route index element={<Navigate to="board" replace />} />
+              <Route path="board" element={<DecisionBoardPage />} />
               <Route path="dashboard" element={<StateAdminOverviewPage />} />
               <Route path="applications" element={<StateAdminApplicationsPage />} />
+              <Route path="schemes" element={<StateAdminSchemesPage />} />
               <Route path="applications/:id" element={<StateAdminApplicationPage />} />
               <Route path="reports" element={<StateAdminReportPage />} />
               <Route path="district-applications" element={<StateAdminReportPage />} />
@@ -93,15 +105,18 @@ export default function AdminRouter() {
           </Route>
           <Route element={<ProtectedRoute roles={['itda_admin']} />}>
             <Route path="/itda-admin" element={<ItdaAdminLayout />}>
-              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route index element={<Navigate to="review" replace />} />
+              <Route path="review" element={<ReviewDeskPage />} />
               <Route path="dashboard" element={<ItdaAdminOverviewPage />} />
               <Route path="youth" element={<ItdaAdminYouthPage />} />
               <Route path="applications" element={<ItdaAdminApplicationsPage />} />
+              <Route path="schemes" element={<ItdaAdminSchemesPage />} />
               <Route path="applications/:id" element={<ItdaAdminApplicationPage />} />
               <Route path="certificates" element={<ItdaAdminCertificatesPage />} />
               <Route path="beneficiaries" element={<ItdaAdminBeneficiariesPage />} />
               <Route path="reports" element={<ReportPage />} />
               <Route path="notifications" element={<ItdaAdminNotificationsPage />} />
+              <Route path="calls" element={<ItdaAdminCallsPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>
@@ -125,13 +140,16 @@ export default function AdminRouter() {
           </Route>
           <Route element={<ProtectedRoute roles={['super_admin']} />}>
             <Route path="/super-admin" element={<SuperAdminLayout />}>
-              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route index element={<Navigate to="command" replace />} />
+              <Route path="command" element={<CommandCenterPage />} />
               <Route path="dashboard" element={<SuperAdminOverviewPage />} />
               <Route path="admins" element={<SuperAdminAdminsPage />} />
               <Route path="locations" element={<SuperAdminLocationsPage />} />
               <Route path="schemes" element={<SuperAdminSchemesPage />} />
               <Route path="reports" element={<ReportPage />} />
               <Route path="audit" element={<SuperAdminAuditPage />} />
+              <Route path="application-review" element={<StateAdminApplicationsPage />} />
+              <Route path="application-review/:id" element={<StateAdminApplicationPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>

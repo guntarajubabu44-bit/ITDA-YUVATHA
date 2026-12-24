@@ -113,6 +113,12 @@ Docker Compose keeps separate Admin (`http://localhost:5173`) and Student (`http
 
 `server/Dockerfile` packages the API; each client Dockerfile builds static assets in a Node stage and serves them with Nginx. `deploy/docker-compose.production.yml` runs the three images against MongoDB Atlas and binds app ports to loopback. `deploy/nginx/yuvatha.conf` terminates HTTPS for `yuvatha.example.gov.in` and the separate, unlisted `admin.yuvatha.example.gov.in` host. Before enabling it, provision valid TLS certificates and install Nginx on the deployment host. Replace the example domains if the government DNS names differ.
 
+### Deploy the API on Render
+
+The repository-root `Dockerfile` builds the API with the repository root as its Docker build context, which is required for npm workspaces. In Render, create or update a Web Service with **Root Directory** blank (repository root), **Language** set to Docker, and **Dockerfile Path** set to `./Dockerfile`; set the health-check path to `/api/health`. Alternatively, use `./server/Dockerfile` as the Dockerfile path while keeping the root directory blank. Do not set the root directory to `server`, because the Docker build needs the root package lockfile and workspace manifests.
+
+Set production secrets in Render's Environment settings, not in a committed `.env` file. At minimum configure `MONGO_URI`, independent random values for `JWT_SECRET`, `JWT_REFRESH_SECRET`, `OTP_PEPPER`, and `TOTP_ENCRYPTION_KEY`, and the deployed `CLIENT_STUDENT_URL` and `CLIENT_ADMIN_URL`. Configure a production OTP provider before accepting student registrations. Keep the Render `PORT` value platform-managed. Private uploads require a configured storage provider and production virus-scanning adapter.
+
 Environment templates live under `deploy/env/`. Copy the appropriate template to a private runtime `.env`; keep Atlas credentials, JWT/OTP/TOTP secrets, SMS/SMTP credentials, and bootstrap Super Admin values in a secret manager. Staging and production must use separate Atlas clusters, keys, SMS credentials, DNS, and deployment hosts. Cookies use Secure/SameSite=None outside development. Set `TRUST_PROXY_HOPS=1` only when the API receives requests through the single configured Nginx proxy.
 
 For a PM2-managed non-container API, install PM2 on the host and run from the repository root:

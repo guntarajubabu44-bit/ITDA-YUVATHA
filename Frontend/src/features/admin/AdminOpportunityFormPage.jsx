@@ -206,7 +206,7 @@ export default function AdminOpportunityFormPage() {
     <div className="space-y-6">
       <header>
         <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('admin.brand')}</p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{t('admin.create.title')}</h1>
+        <h1 className="mt-2 text-3xl font-extrabold tracking-normal text-ink">{t('admin.create.title')}</h1>
         <p className="mt-2 text-muted">{t('admin.create.description')}</p>
       </header>
       <div className="flex flex-wrap gap-2" aria-label={t('admin.create.steps')}>

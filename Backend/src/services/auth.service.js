@@ -266,6 +266,13 @@ export async function registerYouth(payload, meta = {}) {
     skills: payload.skills || [],
     experience: payload.experience || { years: 0, description: '' },
     notificationPreferences: payload.notificationPreferences,
+    notificationConsent: {
+      noticeVersion: 'notification-preferences-v1',
+      smsGrantedAt: payload.notificationPreferences?.sms === true ? new Date() : null,
+      whatsappGrantedAt: payload.notificationPreferences?.whatsapp === true ? new Date() : null,
+      pushGrantedAt: payload.notificationPreferences?.push === true ? new Date() : null,
+      emailGrantedAt: payload.notificationPreferences?.email === true ? new Date() : null,
+    },
     language: payload.language || 'en',
     role: ROLES.YOUTH,
     isActive: true,
@@ -519,20 +526,26 @@ export async function updateNotificationPreferences(userId, prefs) {
   for (const key of ['web', 'sms', 'whatsapp', 'email', 'push']) {
     if (typeof prefs[key] === 'boolean') {
       updates[`notificationPreferences.${key}`] = prefs[key];
+      if (key !== 'web') {
+        updates[`notificationConsent.${key}GrantedAt`] = prefs[key] ? new Date() : null;
+        if (prefs[key]) updates['notificationConsent.noticeVersion'] = 'notification-preferences-v1';
+      }
     }
   }
+  if (prefs.quietHours) {
+    for (const key of ['enabled', 'startHour', 'endHour', 'timezone']) {
+      if (prefs.quietHours[key] !== undefined) updates[`notificationQuietHours.${key}`] = prefs.quietHours[key];
+    }
+  }
+  if (prefs.digest) updates.notificationDigest = prefs.digest;
 
-  const updated = await User.findByIdAndUpdate(
-    userId,
-    { $set: updates },
-    { new: true }
-  )
-    .select('_id notificationPreferences')
+  const updated = await User.findByIdAndUpdate(userId, { $set: updates }, { new: true })
+    .select('_id notificationPreferences notificationConsent notificationQuietHours notificationDigest')
     .lean();
 
   if (!updated) {
     throw new ApiError(404, 'User profile not found');
   }
 
-  return updated.notificationPreferences;
+  return { ...updated.notificationPreferences, quietHours: updated.notificationQuietHours, digest: updated.notificationDigest };
 }

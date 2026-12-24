@@ -9,6 +9,8 @@ import { useTranslation } from 'react-i18next'
 import { Badge, Button, Card, EmptyState, ErrorState, Skeleton } from '../components/ui'
 import { fetchHomeItdas, fetchHomeStats, fetchLatestOpportunities } from '../features/home/api'
 import OpportunityCard from '../features/opportunities/OpportunityCard'
+import HomeV2 from './HomeV2'
+import { USE_HOME_V2 } from '../services/runtimeConfig'
 
 const categories = [
   { key: 'group1', type: 'exams', icon: Award },
@@ -36,7 +38,7 @@ function SectionHeading({ title, description, action }) {
   return (
     <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{title}</h2>
+        <h2 className="text-2xl font-extrabold tracking-normal text-ink sm:text-3xl">{title}</h2>
         {description && <p className="mt-2 max-w-2xl leading-7 text-muted">{description}</p>}
       </div>
       {action}
@@ -69,7 +71,7 @@ function HomeStats({ query, t, i18n }) {
         {stats.map((stat) => (
           <Card key={stat.key} className="border-forest-100 bg-white px-5 py-5 sm:px-6">
             <p className="text-sm font-semibold text-muted">{t(`home.${stat.key}`)}</p>
-            <p className="mt-2 text-3xl font-extrabold tracking-tight text-forest-700">{Number.isFinite(stat.value) ? new Intl.NumberFormat(numberLocale).format(stat.value) : '—'}</p>
+            <p className="mt-2 text-3xl font-extrabold tracking-normal text-forest-700">{Number.isFinite(stat.value) ? new Intl.NumberFormat(numberLocale).format(stat.value) : '—'}</p>
           </Card>
         ))}
       </div>
@@ -171,7 +173,7 @@ function Questions({ t }) {
   )
 }
 
-export default function HomePage() {
+function LegacyHomePage() {
   const { t, i18n } = useTranslation()
   const statsQuery = useQuery({ queryKey: ['home', 'stats'], queryFn: fetchHomeStats })
   const latestQuery = useQuery({ queryKey: ['home', 'latest'], queryFn: fetchLatestOpportunities })
@@ -186,7 +188,7 @@ export default function HomePage() {
             <p className="inline-flex min-h-9 items-center gap-2 rounded-full border border-forest-100 bg-white/80 px-3 text-xs font-bold uppercase tracking-[0.12em] text-forest-800 shadow-sm sm:text-sm sm:tracking-[0.08em]">
               <Sparkles className="h-4 w-4 text-saffron-600" aria-hidden="true" />{t('home.eyebrow')}
             </p>
-            <h1 className="mt-6 max-w-xl text-[2.55rem] font-extrabold leading-[1.18] tracking-tight text-ink sm:text-6xl sm:leading-[1.13]">
+            <h1 className="mt-6 max-w-xl text-[2.55rem] font-extrabold leading-[1.18] tracking-normal text-ink sm:text-6xl sm:leading-[1.13]">
               {t('home.headlineFirst')} <span className="text-forest-600">{t('home.headlineAccent')}</span>
             </h1>
             <p className="mt-5 max-w-lg text-base leading-7 text-muted sm:text-lg sm:leading-8">{t('home.description')}</p>
@@ -317,4 +319,8 @@ export default function HomePage() {
       </section>
     </div>
   )
+}
+
+export default function HomePage() {
+  return USE_HOME_V2 ? <HomeV2 /> : <LegacyHomePage />
 }

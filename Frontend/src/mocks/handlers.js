@@ -18,6 +18,7 @@ let demoYouthProfile = { ...initialDemoYouthProfile, notificationPreferences: { 
 let demoYouthDocuments = []
 let demoApplications = initialDemoApplications.map((application) => ({ ...application, timeline: [...application.timeline] }))
 let demoSavedOpportunityIds = [...initialDemoSavedOpportunityIds]
+let demoReminders = { threeDay: true, oneDay: true }
 let demoPushTokens = new Set()
 let demoAdminOpportunities = mockOpportunities.map((item, index) => ({
   ...item,
@@ -1076,8 +1077,22 @@ export const handlers = [
     if (!opportunity) return HttpResponse.json({ message: 'Not found' }, { status: 404 })
     return HttpResponse.json({ ...localizeOpportunity(opportunity, language), isDemo: true })
   }),
+<<<<<<< Updated upstream
   http.get('*/api/schemes', ({ request }) => HttpResponse.json({
     items: mockOpportunities.map((opportunity) => toDemoScheme(opportunity, languageFrom(request))),
+=======
+  http.post('*/api/support', () => HttpResponse.json({ received: true }, { status: 202 })),
+  http.post('*/api/support/contact', () => HttpResponse.json({ received: true, isDemo: true }, { status: 201 })),
+  http.post('*/api/auth/demo-youth', () => HttpResponse.json({
+    accessToken: 'demo-youth-session-token',
+    user: {
+      id: demoYouthProfile.id,
+      name: demoYouthProfile.fullName,
+      role: 'youth',
+      email: demoYouthProfile.email,
+      isDemo: true,
+    },
+>>>>>>> Stashed changes
   })),
   http.get('*/api/schemes/:id', ({ params, request }) => {
     const opportunity = mockOpportunities.find((item) => item.id === params.id)
@@ -1649,6 +1664,27 @@ export const handlers = [
   http.delete('*/api/youth/saved/:id', ({ params }) => {
     demoSavedOpportunityIds = demoSavedOpportunityIds.filter((id) => id !== params.id)
     return HttpResponse.json({ saved: false })
+  }),
+  http.get('*/api/me/saved', ({ request }) => {
+    const language = languageFrom(request)
+    const items = demoSavedOpportunityIds.map((id) => mockOpportunities.find((item) => item.id === id)).filter(Boolean).map((item) => localizeOpportunity(item, language))
+    return HttpResponse.json({ success: true, data: { items, isDemo: true } })
+  }),
+  http.post('*/api/me/saved', async ({ request }) => {
+    const { opportunityId } = await request.json()
+    if (!mockOpportunities.some((item) => item.id === opportunityId)) return HttpResponse.json({ message: 'Opportunity not found' }, { status: 404 })
+    if (!demoSavedOpportunityIds.includes(opportunityId)) demoSavedOpportunityIds = [...demoSavedOpportunityIds, opportunityId]
+    return HttpResponse.json({ success: true, data: { saved: true, opportunityId } }, { status: 201 })
+  }),
+  http.delete('*/api/me/saved/:id', ({ params }) => {
+    demoSavedOpportunityIds = demoSavedOpportunityIds.filter((id) => id !== params.id)
+    return HttpResponse.json({ success: true, data: { saved: false, opportunityId: params.id } })
+  }),
+  http.post('*/api/support/callbacks', () => HttpResponse.json({ success: true, data: { received: true } }, { status: 201 })),
+  http.get('*/api/me/reminder-preferences', () => HttpResponse.json({ success: true, data: demoReminders })),
+  http.patch('*/api/me/reminder-preferences', async ({ request }) => {
+    demoReminders = { ...demoReminders, ...(await request.json()) }
+    return HttpResponse.json({ success: true, data: demoReminders })
   }),
   http.post('*/api/ai/eligibility', async ({ request }) => {
     const language = languageFrom(request)

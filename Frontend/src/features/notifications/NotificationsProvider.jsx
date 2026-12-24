@@ -93,7 +93,7 @@ export function NotificationsProvider({ children }) {
         return { ...data, items: mergeNotification(data.items || [], notification) }
       })
       setToastNotification(notification)
-      if (soundEnabled && typeof window.AudioContext === 'function') {
+      if (soundEnabled && document.documentElement.dataset.lowBandwidth !== 'true' && typeof window.AudioContext === 'function') {
         const audio = new window.AudioContext()
         const oscillator = audio.createOscillator()
         const gain = audio.createGain()
@@ -118,10 +118,21 @@ export function NotificationsProvider({ children }) {
       })
       socket.on('connect', () => {
         setConnectionState('connected')
+<<<<<<< Updated upstream
+=======
+        fetchNotifications({ page: 1, limit: 50 }).then((fresh) => {
+          if (!active) return
+          queryClient.setQueryData(previewKey, fresh)
+          queryClient.setQueryData(feedKey, fresh)
+        }).catch(() => {
+          if (active) queryClient.invalidateQueries({ queryKey: ['notifications'] })
+        })
+>>>>>>> Stashed changes
       })
       socket.on('disconnect', () => setConnectionState('disconnected'))
       socket.on('connect_error', () => setConnectionState('disconnected'))
       socket.on('notification:new', addNotification)
+<<<<<<< Updated upstream
       socket.on('application:changed', (payload) => {
         handleItdaApplicationChanged({
           user,
@@ -139,6 +150,22 @@ export function NotificationsProvider({ children }) {
         if (user.role === 'state_admin') {
           queryClient.invalidateQueries({ queryKey: ['state', 'itda-admins'] })
         }
+=======
+      socket.on('notification:read-sync', (change) => {
+        const sync = (data) => {
+          if (!data) return data
+          const ids = new Set(change.ids || [])
+          return {
+            ...data,
+            items: (data.items || []).map((item) => change.all || ids.has(item.id) || item.id === change.id
+              ? { ...item, isRead: change.isRead, readAt: change.readAt }
+              : item),
+            unreadCount: change.all && change.isRead ? 0 : data.unreadCount,
+          }
+        }
+        queryClient.setQueryData(previewKey, sync)
+        queryClient.setQueryData(feedKey, sync)
+>>>>>>> Stashed changes
       })
     }).catch((error) => {
       if (!active) return

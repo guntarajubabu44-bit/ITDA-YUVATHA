@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next'
 import {
   Badge, Button, Card, Checkbox, ConfirmDialog, DatePicker, Drawer, EmptyState, ErrorState,
   Input, Modal, MultiSelect, Pagination, PasswordInput, RadioGroup, Select, Skeleton, Tabs,
-  Textarea, Toast,
+  Textarea, Toast, BottomSheet, EligibilityChip, DeadlineRing, ProgressStepper, TrustBadge,
+  ChannelBadge, StatTile, SectionHeader, ListenButton, LargeTextToggle, OfflineBanner,
 } from '../components/ui'
+import LowBandwidthToggle from '../components/layout/LowBandwidthToggle'
 
 export default function StyleguidePage() {
   const { t } = useTranslation()
@@ -14,17 +16,35 @@ export default function StyleguidePage() {
   const [page, setPage] = useState(2)
   const [interests, setInterests] = useState(['skills'])
   const [learningMode, setLearningMode] = useState('online')
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'))
   const options = [
     { value: 'skills', label: t('home.previewCategory') },
     { value: 'jobs', label: t('nav.opportunities') },
   ]
 
   return (
+<<<<<<< Updated upstream
     <div className="container-page py-6 sm:py-8">
       <header className="mb-6 max-w-3xl">
         <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('styleguide.eyebrow')}</p>
         <h1 className="mt-2 text-2xl font-extrabold leading-tight tracking-tight text-ink sm:text-4xl">{t('styleguide.title')}</h1>
         <p className="mt-2 text-sm leading-6 text-muted">{t('styleguide.description')}</p>
+=======
+    <div className="min-h-full bg-surface text-ink py-10 sm:py-14">
+      <div className="container-page">
+      <header className="mb-9 max-w-3xl">
+        <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('styleguide.eyebrow')}</p>
+        <h1 className="mt-3 text-3xl font-extrabold leading-tight tracking-normal text-ink sm:text-5xl">{t('styleguide.title')}</h1>
+        <p className="mt-4 text-base leading-7 text-muted">{t('styleguide.description')}</p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Button variant="outline" aria-pressed={darkMode} onClick={() => { const next = !darkMode; document.documentElement.classList.toggle('dark', next); setDarkMode(next) }}>{darkMode ? 'Light theme' : 'Dark theme'}</Button>
+          <LowBandwidthToggle />
+          <LargeTextToggle />
+        </div>
+        <svg className="low-bandwidth-decoration mt-8 h-5 w-full text-saffron-500" viewBox="0 0 720 20" fill="none" aria-hidden="true"><path d="M0 10h292l10-8 10 16 10-16 10 16 10-8h378" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        <p className="mt-2 text-xs text-muted">Abstract geometric divider. Community-reviewed motif placeholder.</p>
+>>>>>>> Stashed changes
       </header>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -109,6 +129,37 @@ export default function StyleguidePage() {
             </div>
           </div>
         </Card>
+
+        <Card className="lg:col-span-2">
+          <h2 className="text-lg font-bold text-ink">Design system v2 additions</h2>
+          <div className="mt-5 grid gap-6">
+            <SectionHeader title="Opportunity status" description="Clear eligibility, deadline, trust, and delivery details." action={<Button variant="outline">Explore roles</Button>} />
+            <div className="flex flex-wrap items-center gap-3">
+              <EligibilityChip variant="eligible" reasons={['Age and qualification match']} />
+              <EligibilityChip variant="partial" reasons={['Check location requirement']} />
+              <EligibilityChip variant="not-eligible" reasons={['Qualification does not match']} />
+              <DeadlineRing daysLeft={5} totalDays={30} />
+              <TrustBadge itda="Paderu ITDA" />
+              <ChannelBadge channel="SMS" />
+              <ListenButton text="యువత అవకాశాలు" label="Listen / వినండి" />
+            </div>
+            <ProgressStepper steps={['Account', 'Profile', 'Application']} currentStep={1} />
+            <div className="grid gap-4 sm:grid-cols-3"><StatTile label="Open opportunities" value="36" /><StatTile label="Applications sent" value="12" /><StatTile label="Saved this month" value="4" /></div>
+            <OfflineBanner forceOffline message="Offline preview / ఆఫ్‌లైన్ ప్రివ్యూ" />
+            <Button variant="outline" onClick={() => setSheetOpen(true)}>Open bottom sheet</Button>
+            <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} title="Quick details"><p className="text-muted">Touch friendly content preview.</p></BottomSheet>
+          </div>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <h2 className="text-lg font-bold text-ink">Accessibility notes</h2>
+          <ul className="mt-4 list-disc space-y-2 pl-6 text-sm leading-relaxed text-muted">
+            <li>Keyboard focus is visible; dialogs support Escape, focus trapping, and focus return.</li>
+            <li>Controls have at least 48px targets; state chips include text as well as color.</li>
+            <li>Reduced motion and low-bandwidth settings disable transitions and decorative elements.</li>
+            <li>Telugu and English examples are covered by the language switch and visual snapshots.</li>
+          </ul>
+        </Card>
       </div>
 
       <Modal open={dialog === 'modal'} onClose={() => setDialog(null)} title={t('styleguide.modalTitle')}>
@@ -120,6 +171,7 @@ export default function StyleguidePage() {
       <ConfirmDialog open={dialog === 'confirm'} onClose={() => setDialog(null)} onConfirm={() => setDialog(null)} title={t('styleguide.confirmTitle')}>
         <p>{t('styleguide.confirmBody')}</p>
       </ConfirmDialog>
+      </div>
     </div>
   )
 }

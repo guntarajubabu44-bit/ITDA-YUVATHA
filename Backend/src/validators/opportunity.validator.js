@@ -66,6 +66,17 @@ export const opportunityIdParamSchema = z.object({
   id: objectIdSchema,
 });
 
+export const eligibilityCountQuerySchema = z.object({
+  itda: objectIdSchema,
+  age: z.coerce.number().int().min(18).max(30),
+  qualification: z.enum(EDUCATION_QUALIFICATIONS),
+});
+
+export const reportOpportunityBodySchema = z.object({
+  reason: z.enum(['scam', 'incorrect_notice', 'misleading', 'other']),
+  details: z.string().trim().min(10).max(2000),
+});
+
 export const attachmentParamSchema = z.object({
   id: objectIdSchema,
   attachmentId: objectIdSchema,
@@ -89,6 +100,7 @@ export const createOpportunitySchema = z
       .or(z.literal(''))
       .optional()
       .default(''),
+    sourceDocument: z.object({ name: z.string().trim().max(200), url: z.string().trim().url().max(2048) }).optional(),
     status: z.enum(OPPORTUNITY_STATUS_LIST).optional().default('draft'),
   })
   .refine(
@@ -116,6 +128,7 @@ export const updateOpportunitySchema = z
     startDate: z.coerce.date().nullable().optional(),
     lastDate: z.coerce.date().optional(),
     applyLink: z.string().trim().url('applyLink must be a valid URL').or(z.literal('')).optional(),
+    sourceDocument: z.object({ name: z.string().trim().max(200), url: z.string().trim().url().max(2048) }).optional(),
     status: z.enum(OPPORTUNITY_STATUS_LIST).optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
@@ -133,14 +146,17 @@ export const listOpportunityQuerySchema = z.object({
   type: z.enum(OPPORTUNITY_TYPES).optional(),
   category: z.enum(OPPORTUNITY_CATEGORIES).optional(),
   itda: z.union([z.literal('all'), objectIdSchema]).optional(),
-  status: z.enum(OPPORTUNITY_STATUS_LIST).optional(),
+  status: z.enum([...OPPORTUNITY_STATUS_LIST, 'open', 'closing']).optional(),
   qualification: z.enum(EDUCATION_QUALIFICATIONS).optional(),
   gender: z.enum(ELIGIBILITY_GENDERS).optional(),
   age: z.coerce.number().int().min(18).max(30).optional(),
+  mode: z.enum(['online', 'offline', 'hybrid']).optional(),
+  lastDate: z.coerce.date().optional(),
   activeOnly: z
     .enum(['true', 'false'])
     .transform((v) => v === 'true')
     .optional(),
+  verifiedOnly: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
   sort: z.string().trim().optional(),
   sortBy: z.string().trim().optional(),
   sortOrder: z.enum(['asc', 'desc']).optional(),

@@ -1,3 +1,4 @@
+<<<<<<< Updated upstream
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Leaf, ShieldCheck } from 'lucide-react'
@@ -841,10 +842,81 @@ export default function AuthPage() {
       </main>
     )
   }
+=======
+import { useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { ArrowLeft, Leaf, ShieldCheck } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { Card } from '../components/ui'
+import { useAuthStore } from '../app/store'
+import { fetchItdas } from '../features/itda/api'
+import { registerYouth, requestRegistrationOtp, signIn, signInAsDemoYouth } from '../features/auth/api'
+import { USE_MOCK_API, USE_ONBOARDING_V2 } from '../services/runtimeConfig'
+import OnboardingWizard from './OnboardingWizard'
+
+const qualifications = ['below_10th', '10th', '12th_inter', 'iti', 'diploma', 'graduate', 'post_graduate', 'other']
+
+export default function AuthPage() {
+  const { t } = useTranslation()
+  const { pathname, state } = useLocation()
+  const navigate = useNavigate()
+  const setSession = useAuthStore((store) => store.setSession)
+  const isRegister = pathname === '/register'
+  const [error, setError] = useState('')
+  const [otpSent, setOtpSent] = useState(false)
+  const itdasQuery = useQuery({ queryKey: ['itdas', 'registration'], queryFn: () => fetchItdas({ limit: 100 }), enabled: isRegister })
+
+  const finishSignIn = (session) => {
+    setSession(session)
+    const destination = state?.from?.pathname || (session.user.role === 'youth' ? '/dashboard' : '/admin/dashboard')
+    navigate(destination, { replace: true })
+  }
+  const loginMutation = useMutation({
+    mutationFn: signIn,
+    onSuccess: finishSignIn,
+    onError: (cause) => setError(cause.userMessage || cause.message || t('errors.network')),
+  })
+  const demoMutation = useMutation({
+    mutationFn: signInAsDemoYouth,
+    onSuccess: finishSignIn,
+    onError: (cause) => setError(cause.userMessage || t('errors.network')),
+  })
+  const otpMutation = useMutation({
+    mutationFn: requestRegistrationOtp,
+    onSuccess: () => { setOtpSent(true); setError('') },
+    onError: (cause) => setError(cause.userMessage || t('errors.network')),
+  })
+  const registerMutation = useMutation({
+    mutationFn: registerYouth,
+    onSuccess: finishSignIn,
+    onError: (cause) => setError(cause.userMessage || cause.message || t('errors.network')),
+  })
+
+  const submit = (event) => {
+    event.preventDefault()
+    setError('')
+    const values = Object.fromEntries(new FormData(event.currentTarget))
+    if (isRegister) {
+      registerMutation.mutate({
+        ...values,
+        dob: new Date(`${values.dob}T00:00:00`).toISOString(),
+        language: i18nLanguage(),
+      })
+    } else {
+      loginMutation.mutate({ identifier: values.identifier.trim(), password: values.password })
+    }
+  }
+
+  const pending = loginMutation.isPending || demoMutation.isPending || registerMutation.isPending
+  const itdas = itdasQuery.data?.items || []
+  if (isRegister && USE_ONBOARDING_V2) return <OnboardingWizard />
+>>>>>>> Stashed changes
 
   return (
     <main className="container-page flex min-h-[65vh] items-center justify-center py-12">
       <Card className="w-full max-w-lg p-7 sm:p-10">
+<<<<<<< Updated upstream
         <span className="grid h-12 w-12 place-items-center rounded-2xl bg-forest-100 text-forest-700">
           <Leaf className="h-6 w-6" aria-hidden="true" />
         </span>
@@ -972,7 +1044,72 @@ export default function AuthPage() {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           {t('auth.backHome')}
         </Link>
+=======
+        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-forest-100 text-forest-700"><Leaf className="h-6 w-6" aria-hidden="true" /></span>
+        <h1 className="mt-5 text-2xl font-extrabold text-ink">{t(isRegister ? 'auth.registerTitle' : 'auth.loginTitle')}</h1>
+        <p className="mt-3 leading-7 text-muted">{t('auth.restrictedBody')}</p>
+
+        <form className="mt-6 space-y-4" onSubmit={submit}>
+          {isRegister ? (
+            <>
+              <Field name="fullName" label={t('auth.fullName')} autoComplete="name" required />
+              <Field name="dob" label={t('auth.dateOfBirth')} type="date" required />
+              <label className="block text-sm font-semibold text-ink">{t('auth.gender')}
+                <select name="gender" required className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3">
+                  <option value="">{t('auth.choose')}</option><option value="female">{t('auth.female')}</option><option value="male">{t('auth.male')}</option><option value="other">{t('auth.other')}</option>
+                </select>
+              </label>
+              <Field name="mobile" label={t('auth.mobile')} type="tel" inputMode="numeric" pattern="[6-9][0-9]{9}" maxLength={10} autoComplete="tel" required />
+              <Field name="email" label={t('auth.emailOptional')} type="email" autoComplete="email" />
+              <Field name="password" label={t('auth.password')} type="password" minLength={8} autoComplete="new-password" required />
+              <label className="block text-sm font-semibold text-ink">{t('auth.itda')}
+                <select name="itda" required className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3" disabled={itdasQuery.isLoading || itdasQuery.isError}>
+                  <option value="">{t('auth.choose')}</option>{itdas.map((itda) => <option key={itda.id || itda._id} value={itda.id || itda._id}>{itda.name}</option>)}
+                </select>
+              </label>
+              <label className="block text-sm font-semibold text-ink">{t('auth.qualification')}
+                <select name="educationQualification" required className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3">
+                  <option value="">{t('auth.choose')}</option>{qualifications.map((value) => <option key={value} value={value}>{t(`opportunities.qualifications.${value}`, { defaultValue: value })}</option>)}
+                </select>
+              </label>
+              <div className="flex gap-2">
+                <Field name="otp" label={t('auth.registrationOtp')} inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required />
+                <button type="button" className="mt-6 min-h-11 shrink-0 rounded-xl border border-forest-300 px-3 text-sm font-semibold text-forest-800 disabled:opacity-50" disabled={otpMutation.isPending || itdasQuery.isError} onClick={(event) => {
+                  const form = event.currentTarget.form
+                  const mobile = new FormData(form).get('mobile')?.toString() || ''
+                  if (!/^[6-9]\d{9}$/.test(mobile)) { setError(t('auth.mobileInvalid')); return }
+                  otpMutation.mutate(mobile)
+                }}>{otpSent ? t('auth.resendOtp') : t('auth.sendOtp')}</button>
+              </div>
+              {itdasQuery.isError && <p role="alert" className="text-sm text-red-700">{t('auth.locationLoadError')}</p>}
+              {otpSent && <p className="text-sm text-forest-700">{t('auth.otpSent')}</p>}
+            </>
+          ) : (
+            <>
+              <Field name="identifier" label={t('auth.mobileOrEmail')} autoComplete="username" required />
+              <Field name="password" label={t('auth.password')} type="password" autoComplete="current-password" required />
+            </>
+          )}
+          {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+          <button type="submit" disabled={pending || (isRegister && !otpSent)} className="min-h-12 w-full rounded-xl bg-forest-700 px-5 font-bold text-white hover:bg-forest-800 disabled:cursor-not-allowed disabled:opacity-60">
+            {pending ? t('auth.working') : t(isRegister ? 'auth.createAccount' : 'auth.signIn')}
+          </button>
+        </form>
+
+        {!isRegister && USE_MOCK_API && <button type="button" onClick={() => { setError(''); demoMutation.mutate() }} disabled={pending} className="mt-3 min-h-11 w-full rounded-xl border border-forest-300 px-4 font-semibold text-forest-800 disabled:opacity-50">{t('auth.demoSignIn')}</button>}
+        <p className="mt-5 text-sm text-muted">{t(isRegister ? 'auth.haveAccount' : 'auth.needAccount')} <Link className="font-bold text-forest-800 underline" to={isRegister ? '/login' : '/register'}>{t(isRegister ? 'auth.signIn' : 'auth.createAccount')}</Link></p>
+        <div className="mt-6 flex items-start gap-3 rounded-2xl bg-forest-50 p-4 text-sm leading-6 text-forest-900"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-forest-700" aria-hidden="true" /><span>{t('auth.privacyNote')}</span></div>
+        <Link to="/" className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600"><ArrowLeft className="h-4 w-4" aria-hidden="true" />{t('auth.backHome')}</Link>
+>>>>>>> Stashed changes
       </Card>
     </main>
   )
+}
+
+function Field({ name, label, ...props }) {
+  return <label className="block text-sm font-semibold text-ink">{label}<input name={name} {...props} className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 font-normal focus:border-forest-600 focus:outline-none focus:ring-2 focus:ring-forest-200" /></label>
+}
+
+function i18nLanguage() {
+  return document.documentElement.lang?.startsWith('te') ? 'te' : 'en'
 }

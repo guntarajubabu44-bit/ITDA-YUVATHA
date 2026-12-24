@@ -78,6 +78,20 @@ function normalizeError(err) {
  */
 export function errorHandler(err, req, res, _next) {
   const { statusCode, message, errors } = normalizeError(err);
+  const code =
+    statusCode === 401
+      ? 'UNAUTHORIZED'
+      : statusCode === 403
+        ? 'FORBIDDEN'
+        : statusCode === 404
+          ? 'NOT_FOUND'
+          : statusCode === 409
+            ? 'CONFLICT'
+            : statusCode === 429
+              ? 'RATE_LIMITED'
+              : statusCode >= 500
+                ? 'SERVER_ERROR'
+                : 'VALIDATION_ERROR';
 
   if (statusCode >= 500) {
     logger.error(err.message || 'Unhandled server error', {
@@ -100,5 +114,6 @@ export function errorHandler(err, req, res, _next) {
     message,
     data: null,
     errors: env.isProduction ? errors : errors || (statusCode >= 500 ? { stack: err.stack } : null),
+    code,
   });
 }

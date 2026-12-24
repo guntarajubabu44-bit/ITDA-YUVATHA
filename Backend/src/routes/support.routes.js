@@ -7,7 +7,9 @@ import { enforceItdaScope } from '../middlewares/itdaScope.middleware.js';
 import { validate } from '../middlewares/validate.js';
 import {
   createTicketSchema,
+  callbackRequestSchema,
   listTicketsQuerySchema,
+  publicContactSchema,
   ticketIdParamSchema,
   ticketResponseSchema,
   updateTicketStatusSchema,
@@ -15,10 +17,17 @@ import {
 
 const router = Router();
 
+router.post(
+  '/contact',
+  validate({ body: publicContactSchema }),
+  supportController.createPublicContact
+);
+
 router.use(authenticate, cacheControl({ publicCache: false }));
 
 // Youth support ticket endpoints
 router.post('/tickets', validate({ body: createTicketSchema }), supportController.createTicket);
+router.post('/callbacks', validate({ body: callbackRequestSchema }), supportController.createCallbackRequest);
 router.get(
   '/tickets/me',
   validate({ query: listTicketsQuerySchema }),

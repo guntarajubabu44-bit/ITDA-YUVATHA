@@ -87,7 +87,11 @@ export default function AdminDashboardPage({ superAdmin = false }) {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('admin.brand')}</p>
+<<<<<<< Updated upstream
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{superAdmin ? 'Super Admin Dashboard' : t('admin.overviewTitle')}</h1>
+=======
+          <h1 className="mt-2 text-3xl font-extrabold tracking-normal text-ink">{t('admin.overviewTitle')}</h1>
+>>>>>>> Stashed changes
           <p className="mt-2 text-muted">{t('admin.overviewDescription')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

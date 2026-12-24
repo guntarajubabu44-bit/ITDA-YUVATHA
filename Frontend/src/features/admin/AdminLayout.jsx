@@ -77,6 +77,7 @@ export default function AdminLayout() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const user = useAuthStore((state) => state.user)
+<<<<<<< Updated upstream
   const clearSession = useAuthStore((state) => state.clearSession)
   const [signOutError, setSignOutError] = useState('')
   const [collapsed, setCollapsed] = useState(false)
@@ -84,6 +85,10 @@ export default function AdminLayout() {
   const isSuperAdmin = user?.role === 'super_admin'
   const isSuperAdminPage = pathname.startsWith('/super-admin')
   const isStateAdmin = user?.role === 'state_admin'
+=======
+  const isStateAdmin = ['state_admin', 'super_admin'].includes(user?.role)
+  const visibleNavigation = navigation.filter((item) => !item.stateOnly || isStateAdmin)
+>>>>>>> Stashed changes
   const scopeMissing = user?.role === 'itda_admin' && !adminItdaScope(user)
   const itdaName =
     user?.itdaName ||

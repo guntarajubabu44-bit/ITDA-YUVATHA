@@ -10,7 +10,8 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
+      injectRegister: null,
       includeAssets: ['favicon.svg', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'offline.html'],
       manifest: {
         name: 'YUVATHA AP',
@@ -58,7 +59,7 @@ export default defineConfig({
               request.method === 'GET'
               && url.origin === self.location.origin
               && !request.headers.has('authorization')
-              && /^\/api\/(?:opportunities(?:\/[^/]+)?|itdas(?:\/[^/]+)?|stats)$/.test(url.pathname)
+              && /^\/api(?:\/v1)?\/(?:opportunities(?:\/[^/]+)?|itdas(?:\/[^/]+)?|stats)$/.test(url.pathname)
             ),
             handler: 'StaleWhileRevalidate',
             options: {

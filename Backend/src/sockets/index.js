@@ -5,6 +5,7 @@ import { logger } from '../config/logger.js';
 import { ROLES, STATE_LEVEL_ROLES } from '../constants/roles.js';
 
 let ioInstance = null;
+const notificationEmitWindows = new Map();
 
 export const ROOMS = {
   user: (userId) => `user:${userId}`,
@@ -130,9 +131,27 @@ export function isUserOnline(userId) {
  */
 export function emitNotificationToUser(userId, payload) {
   if (!ioInstance || !userId) return false;
+  const key = String(userId);
+  const now = Date.now();
+  let bucket = notificationEmitWindows.get(key);
+  if (!bucket || now - bucket.startedAt >= 10_000) bucket = { startedAt: now, count: 0 };
+  if (bucket.count >= 30) return false;
+  bucket.count += 1;
+  notificationEmitWindows.set(key, bucket);
+  if (notificationEmitWindows.size > 10_000) {
+    for (const [user, window] of notificationEmitWindows) {
+      if (now - window.startedAt >= 10_000) notificationEmitWindows.delete(user);
+    }
+  }
   if (!isUserOnline(userId)) return false;
 
   ioInstance.to(ROOMS.user(String(userId))).emit('notification:new', payload);
+  return true;
+}
+
+export function emitNotificationReadSync(userId, payload) {
+  if (!ioInstance || !userId) return false;
+  ioInstance.to(ROOMS.user(String(userId))).emit('notification:read-sync', payload);
   return true;
 }
 

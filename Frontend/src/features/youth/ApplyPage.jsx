@@ -1,12 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Upload } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Badge, Button, Card, ErrorState, Modal, Skeleton } from '../../components/ui'
-import { fetchYouthProfile, submitApplication } from './api'
-import { fetchOpportunity } from '../opportunities/api'
-import { getEligibility } from './matching'
+import { submitApplication } from './api'
+import { fetchOpportunity, fetchOpportunityEligibility } from '../opportunities/api'
 
 const maxFileSize = 5 * 1024 * 1024
 const acceptedFileTypes = ['application/pdf', 'image/jpeg', 'image/png']
@@ -20,7 +19,7 @@ export default function ApplyPage() {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [application, setApplication] = useState(null)
   const opportunityQuery = useQuery({ queryKey: ['opportunity', id], queryFn: () => fetchOpportunity(id) })
-  const profileQuery = useQuery({ queryKey: ['youth', 'profile'], queryFn: fetchYouthProfile })
+  const eligibilityQuery = useQuery({ queryKey: ['opportunity-eligibility', id], queryFn: () => fetchOpportunityEligibility(id), enabled: Boolean(id) })
   const submitMutation = useMutation({
     mutationFn: submitApplication,
     onSuccess: (result) => {
@@ -31,10 +30,7 @@ export default function ApplyPage() {
     },
   })
 
-  const eligibility = useMemo(() => {
-    if (!profileQuery.data || !opportunityQuery.data) return null
-    return getEligibility(profileQuery.data, opportunityQuery.data)
-  }, [profileQuery.data, opportunityQuery.data])
+  const eligibility = eligibilityQuery.data
 
   const onDocumentSelected = (type, event) => {
     const file = event.target.files?.[0]
@@ -69,16 +65,16 @@ export default function ApplyPage() {
     })
   }
 
-  if (opportunityQuery.isLoading || profileQuery.isLoading) {
+  if (opportunityQuery.isLoading || eligibilityQuery.isLoading) {
     return <div className="container-page space-y-4 py-10" role="status" aria-label={t('styleguide.skeleton')}><Skeleton className="h-10 w-2/3" /><Skeleton className="h-72 rounded-3xl" /></div>
   }
-  if (opportunityQuery.isError || profileQuery.isError) {
-    const error = opportunityQuery.error || profileQuery.error
-    return <div className="container-page py-10"><ErrorState title={t('errors.genericTitle')} onRetry={() => { opportunityQuery.refetch(); profileQuery.refetch() }}>{error?.userMessage || t('errors.network')}</ErrorState></div>
+  if (opportunityQuery.isError || eligibilityQuery.isError) {
+    const error = opportunityQuery.error || eligibilityQuery.error
+    return <div className="container-page py-10"><ErrorState title={t('errors.genericTitle')} onRetry={() => { opportunityQuery.refetch(); eligibilityQuery.refetch() }}>{error?.userMessage || t('errors.network')}</ErrorState></div>
   }
 
   const opportunity = opportunityQuery.data
-  const reasons = eligibility?.reasons || []
+  const reasons = (eligibility?.checks || []).filter((check) => !check.passed)
 
   if (application) {
     return (
@@ -101,7 +97,7 @@ export default function ApplyPage() {
     <div className="container-page max-w-3xl space-y-5 py-8 sm:py-12">
       <header>
         <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('youth.applicationForm')}</p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{opportunity.title}</h1>
+        <h1 className="mt-2 text-3xl font-extrabold tracking-normal text-ink">{opportunity.title}</h1>
         <p className="mt-2 text-muted">{t('youth.applyDescription')}</p>
       </header>
 
@@ -109,7 +105,7 @@ export default function ApplyPage() {
 
       <Card>
         <h2 className="text-xl font-bold text-ink">{t('youth.eligibilityCheck')}</h2>
-        {eligibility?.eligible ? (
+        {eligibility?.verdict === 'eligible' ? (
           <div className="mt-4 flex items-start gap-3 rounded-2xl border border-forest-200 bg-forest-50 p-4 text-forest-900">
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
             <p className="text-sm leading-6">{t('youth.eligibleApply')}</p>
@@ -118,6 +114,7 @@ export default function ApplyPage() {
           <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4">
             <p className="font-semibold text-red-900">{t('youth.notEligibleApply')}</p>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-red-800">
+<<<<<<< Updated upstream
               {reasons.map((reason, index) => (
                 <li key={`${reason.key}-${index}`}>
                   {reason.key === 'age' && t('youth.reasonAge', { min: reason.min, max: reason.max })}
@@ -126,6 +123,9 @@ export default function ApplyPage() {
                   {reason.key === 'closed' && t('youth.reasonClosed')}
                 </li>
               ))}
+=======
+              {reasons.map((reason) => <li key={reason.key}>{t(reason.messageKey, { min: reason.requiredValue?.min, max: reason.requiredValue?.max })} <Link to={`/profile#${reason.key === 'qualification' ? 'qualification' : reason.key === 'age' ? 'dateOfBirth' : reason.key}`} className="font-bold underline">Review profile</Link></li>)}
+>>>>>>> Stashed changes
             </ul>
           </div>
         )}
@@ -156,7 +156,11 @@ export default function ApplyPage() {
       {submitMutation.isError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{submitMutation.error?.userMessage || t('errors.network')}</p>}
 
       <div className="flex flex-col gap-3 sm:flex-row">
+<<<<<<< Updated upstream
         <Button type="button" disabled={!eligibility?.eligible || Boolean(fileError) || missingRequiredDocuments} onClick={() => setConfirmOpen(true)}>{t('youth.reviewAndSubmit')}</Button>
+=======
+        <Button type="button" disabled={eligibility?.verdict !== 'eligible' || Boolean(fileError) || submitMutation.isPending} onClick={() => setConfirmOpen(true)}>{t('youth.reviewAndSubmit')}</Button>
+>>>>>>> Stashed changes
         <Link to={`/opportunities/${encodeURIComponent(id)}`} className="inline-flex min-h-12 items-center justify-center rounded-xl border border-forest-200 px-5 font-semibold text-forest-800 hover:bg-forest-50">{t('youth.backToOpportunity')}</Link>
       </div>
 

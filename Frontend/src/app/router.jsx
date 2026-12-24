@@ -12,6 +12,7 @@ const StyleguidePage = lazy(() => import('../pages/StyleguidePage'))
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage'))
 const AuthPage = lazy(() => import('../pages/AuthPage'))
 const SectionPage = lazy(() => import('../pages/SectionPage'))
+const SafetyTipsPage = lazy(() => import('../pages/SafetyTipsPage'))
 const OpportunityListPage = lazy(() => import('../features/opportunities/OpportunityListPage'))
 const OpportunityDetailPage = lazy(() => import('../features/opportunities/OpportunityDetailPage'))
 const ItdaDirectoryPage = lazy(() => import('../features/itda/ItdaDirectoryPage'))
@@ -25,6 +26,8 @@ const StudentSettingsPage = lazy(() => import('../features/youth/StudentSettings
 const ApplicationsPage = lazy(() => import('../features/youth/ApplicationsPage'))
 const ApplicationDetailPage = lazy(() => import('../features/youth/ApplicationDetailPage'))
 const ApplyPage = lazy(() => import('../features/youth/ApplyPage'))
+const SavedOpportunitiesPage = lazy(() => import('../features/youth/SavedOpportunitiesPage'))
+const DigitalCvPage = lazy(() => import('../features/youth/DigitalCvPage'))
 const AdminLayout = lazy(() => import('../features/admin/AdminLayout'))
 const AdminDashboardPage = lazy(() => import('../features/admin/AdminDashboardPage'))
 const AdminYouthPage = lazy(() => import('../features/admin/AdminYouthPage'))
@@ -34,10 +37,14 @@ const AdminApplicationsPage = lazy(() => import('../features/admin/AdminApplicat
 const StateAdminApplicationsPage = lazy(() => import('../features/admin/StateAdminApplicationsPage'))
 const StateAdminApplicationPage = lazy(() => import('../features/admin/StateAdminApplicationPage'))
 const AdminReportsPage = lazy(() => import('../features/admin/AdminReportsPage'))
+<<<<<<< Updated upstream
 const AdminSchemesPage = lazy(() => import('../features/admin/AdminSchemesPage'))
 const AdminSettingsPage = lazy(() => import('../features/admin/AdminSettingsPage'))
 const AdminProfilePage = lazy(() => import('../features/admin/AdminProfilePage'))
 const AdminMastersPage = lazy(() => import('../features/admin/AdminMastersPage'))
+=======
+const AdminItdaMasterPage = lazy(() => import('../features/admin/AdminItdaMasterPage'))
+>>>>>>> Stashed changes
 const AdminUsersPage = lazy(() => import('../features/admin/AdminUsersPage'))
 const AdminRegistrationPage = lazy(() => import('../features/admin/AdminRegistrationPage'))
 const AdminAuditPage = lazy(() => import('../features/admin/AdminAuditPage'))
@@ -71,6 +78,7 @@ export default function AppRouter() {
             <Route index element={<HomePage />} />
             <Route path="opportunities" element={<OpportunityListPage />} />
             <Route path="opportunities/:id" element={<OpportunityDetailPage />} />
+            <Route path="o/:id" element={<OpportunityDetailPage />} />
             <Route path="trainings" element={<OpportunityListPage type="training" />} />
             <Route path="trainings/:id" element={<OpportunityDetailPage />} />
             <Route path="jobs" element={<OpportunityListPage type="job" />} />
@@ -91,7 +99,13 @@ export default function AppRouter() {
             <Route path="super-admin/register" element={<SuperAdminSetupPage />} />
             <Route path="admin/activate" element={<AuthPage />} />
             <Route path="privacy" element={<SectionPage titleKey="layout.privacy" />} />
+<<<<<<< Updated upstream
             <Route element={<ProtectedRoute roles={['student', 'youth', 'itda_admin', 'state_admin', 'super_admin']} />}>
+=======
+            <Route path="safety" element={<SafetyTipsPage />} />
+            <Route path="cv/:publicId" element={<DigitalCvPage />} />
+            <Route element={<ProtectedRoute roles={['youth', 'itda_admin', 'state_admin']} />}>
+>>>>>>> Stashed changes
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="notification-preferences" element={<NotificationPreferencesPage />} />
             </Route>
@@ -104,17 +118,20 @@ export default function AppRouter() {
               <Route path="applications" element={<ApplicationsPage />} />
               <Route path="applications/:id" element={<ApplicationDetailPage />} />
               <Route path="apply/:id" element={<ApplyPage />} />
+              <Route path="saved" element={<SavedOpportunitiesPage />} />
+              <Route path="my-cv" element={<DigitalCvPage />} />
             </Route>
             <Route path="404" element={<NotFoundPage />} />
             <Route path="*" element={<Navigate to="/404" replace />} />
           </Route>
-          <Route element={<ProtectedRoute roles={['itda_admin', 'state_admin']} />}>
+          <Route element={<ProtectedRoute roles={['itda_admin', 'state_admin', 'super_admin']} />}>
             <Route path="admin" element={<AdminLayout />}>
               <Route index element={<Navigate to="dashboard" replace />} />
               <Route path="dashboard" element={<AdminDashboardPage />} />
               <Route path="youth" element={<AdminYouthPage />} />
               <Route path="create" element={<AdminOpportunityFormPage />} />
               <Route path="manage" element={<AdminManagePage />} />
+<<<<<<< Updated upstream
               <Route path="applications" element={<RoleApplicationsPage />} />
               <Route element={<ProtectedRoute roles={['state_admin']} />}>
                 <Route path="applications/:id" element={<StateAdminApplicationPage />} />
@@ -128,6 +145,15 @@ export default function AppRouter() {
               <Route path="profile" element={<AdminProfilePage />} />
               <Route element={<ProtectedRoute roles={['state_admin']} />}>
                 <Route path="itda-admins" element={<StateItdaAdminsPage />} />
+=======
+              <Route path="applications" element={<AdminApplicationsPage />} />
+              <Route path="reports" element={<AdminReportsPage />} />
+              <Route path="audit" element={<AdminAuditPage />} />
+              <Route element={<ProtectedRoute roles={['state_admin', 'super_admin']} />}>
+                <Route path="masters" element={<AdminItdaMasterPage />} />
+                <Route path="itda-master" element={<Navigate to="/admin/masters" replace />} />
+                <Route path="users" element={<AdminUsersPage />} />
+>>>>>>> Stashed changes
               </Route>
               <Route path="*" element={<NotFoundPage />} />
             </Route>

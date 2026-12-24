@@ -56,6 +56,7 @@ export async function uploadPdf(file, folder = 'opportunities') {
     publicId: `${folder}/${filename}`,
     mimeType: file.mimetype || 'application/pdf',
     size: file.size,
+    sha256: crypto.createHash('sha256').update(file.buffer).digest('hex'),
     provider: 'local',
     uploadedAt: new Date(),
   };

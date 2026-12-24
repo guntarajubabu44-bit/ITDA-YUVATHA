@@ -38,7 +38,7 @@ export default function HelpPage() {
     <div className="container-page py-9 sm:py-12">
       <header className="max-w-3xl">
         <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('app.name')}</p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{t('support.title')}</h1>
+        <h1 className="mt-2 text-3xl font-extrabold tracking-normal text-ink sm:text-4xl">{t('support.title')}</h1>
         <p className="mt-3 leading-7 text-muted">{t('support.description')}</p>
       </header>
 

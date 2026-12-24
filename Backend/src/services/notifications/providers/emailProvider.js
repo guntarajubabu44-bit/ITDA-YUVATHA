@@ -33,6 +33,7 @@ export async function defaultEmailProvider({ to, subject, text, html }) {
 
   const smtp = getTransporter();
   if (!smtp) {
+    if (env.isProduction) throw new Error('Email delivery is not configured for production');
     logger.debug('[EMAIL-CONSOLE] Email simulated', { to, subject });
     return {
       provider: 'email-console',

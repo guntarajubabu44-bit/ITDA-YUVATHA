@@ -1,6 +1,6 @@
 export const NOTIFICATION_CHANNELS = Object.freeze(['in_app', 'push', 'sms', 'email', 'whatsapp']);
 
-export const EXTERNAL_CHANNELS = Object.freeze(['push', 'sms', 'email', 'whatsapp']);
+export const EXTERNAL_CHANNELS = Object.freeze(['push', 'whatsapp', 'sms', 'email']);
 
 export const NOTIFICATION_DELIVERY_STATUS = Object.freeze([
   'queued',
@@ -8,6 +8,7 @@ export const NOTIFICATION_DELIVERY_STATUS = Object.freeze([
   'failed',
   'delivered',
   'read',
+  'skipped',
 ]);
 
 export const NOTIFICATION_KINDS = Object.freeze([

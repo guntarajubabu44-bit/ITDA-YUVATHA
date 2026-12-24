@@ -33,6 +33,7 @@ export async function defaultPushProvider({ tokens = [], title, body, data = {} 
   }
 
   if (!ensureFirebaseApp()) {
+    if (env.isProduction) throw new Error('Push delivery is not configured for production');
     logger.debug('[FCM-CONSOLE] Push notification simulated', {
       tokenCount: tokens.length,
       title,

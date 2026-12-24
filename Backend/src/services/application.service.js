@@ -127,7 +127,9 @@ export async function applyToOpportunity(opportunityId, userId, { remarks = '' }
   // Duplicate prevention
   const existing = await Application.findOne({ user: userId, opportunity: opportunityId }).lean();
   if (existing) {
-    throw new ApiError(409, 'You have already applied for this opportunity');
+    return Application.findById(existing._id)
+      .populate('opportunity', 'title type category lastDate status applyLink')
+      .lean();
   }
 
   // Server-side eligibility re-check
@@ -136,22 +138,23 @@ export async function applyToOpportunity(opportunityId, userId, { remarks = '' }
     throw new ApiError(403, 'You are not eligible for this opportunity', eligibilityFailures);
   }
 
-  const created = await Application.create({
-    user: userId,
-    opportunity: opportunityId,
-    itda: user.itda || null,
-    status: APPLICATION_STATUS.APPLIED,
-    remarks,
-    appliedAt: now,
-    statusHistory: [
-      {
-        status: APPLICATION_STATUS.APPLIED,
-        remarks: remarks || 'Application submitted',
-        changedBy: userId,
-        changedAt: now,
-      },
-    ],
-  });
+  let created;
+  try {
+    created = await Application.create({
+      user: userId,
+      opportunity: opportunityId,
+      itda: user.itda || null,
+      status: APPLICATION_STATUS.APPLIED,
+      remarks,
+      appliedAt: now,
+      statusHistory: [{ status: APPLICATION_STATUS.APPLIED, remarks: remarks || 'Application submitted', changedBy: userId, changedAt: now }],
+    });
+  } catch (error) {
+    if (error?.code !== 11000) throw error;
+    const duplicate = await Application.findOne({ user: userId, opportunity: opportunityId }).lean();
+    if (!duplicate) throw error;
+    created = duplicate;
+  }
 
   return Application.findById(created._id)
     .populate('opportunity', 'title type category lastDate status applyLink')
@@ -200,7 +203,9 @@ export async function withdrawMyApplication(applicationId, userId, { remarks = '
   }
 
   if (appDoc.status === APPLICATION_STATUS.WITHDRAWN) {
-    throw new ApiError(400, 'Application is already withdrawn');
+    return Application.findById(appDoc._id)
+      .populate('opportunity', 'title type category lastDate status applyLink')
+      .lean();
   }
 
   if (
@@ -211,31 +216,29 @@ export async function withdrawMyApplication(applicationId, userId, { remarks = '
   }
 
   const now = new Date();
-  appDoc.status = APPLICATION_STATUS.WITHDRAWN;
-  appDoc.withdrawnAt = now;
-  if (remarks) appDoc.remarks = remarks;
-  appDoc.statusHistory.push({
-    status: APPLICATION_STATUS.WITHDRAWN,
-    remarks: remarks || 'Withdrawn by applicant',
-    changedBy: userId,
-    changedAt: now,
-  });
-
-  await appDoc.save();
+  const updated = await Application.findOneAndUpdate(
+    { _id: appDoc._id, user: userId, status: appDoc.status },
+    {
+      $set: { status: APPLICATION_STATUS.WITHDRAWN, withdrawnAt: now, ...(remarks ? { remarks } : {}) },
+      $push: { statusHistory: { status: APPLICATION_STATUS.WITHDRAWN, remarks: remarks || 'Withdrawn by applicant', changedBy: userId, changedAt: now } },
+    },
+    { new: true }
+  );
+  if (!updated) return getMyApplicationById(applicationId, userId);
 
   const [user, opportunity] = await Promise.all([
     User.findById(userId).lean(),
-    Opportunity.findById(appDoc.opportunity).lean(),
+    Opportunity.findById(updated.opportunity).lean(),
   ]);
   await notifyApplicationStatusChange({
     user,
     opportunity,
-    application: appDoc,
+    application: updated,
     newStatus: APPLICATION_STATUS.WITHDRAWN,
-    remarks: appDoc.remarks,
+    remarks: updated.remarks,
   });
 
-  return Application.findById(appDoc._id)
+  return Application.findById(updated._id)
     .populate('opportunity', 'title type category lastDate status applyLink')
     .lean();
 }

@@ -1,4 +1,5 @@
 import * as applicationService from '../services/application.service.js';
+import PDFDocument from 'pdfkit';
 import { sendResponse } from '../utils/apiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
@@ -27,6 +28,23 @@ export const listMyApplications = asyncHandler(async (req, res) => {
 export const getMyApplicationById = asyncHandler(async (req, res) => {
   const application = await applicationService.getMyApplicationById(getParams(req).id, req.user.id);
   return sendResponse(res, { message: 'Application fetched successfully', data: application });
+});
+
+export const downloadMyApplicationAcknowledgement = asyncHandler(async (req, res) => {
+  const application = await applicationService.getMyApplicationById(getParams(req).id, req.user.id);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="acknowledgement-${application._id}.pdf"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  const pdf = new PDFDocument({ size: 'A4', margin: 54 });
+  pdf.pipe(res);
+  pdf.fontSize(20).text('YUVATHA AP - Application acknowledgement');
+  pdf.moveDown();
+  pdf.fontSize(12).text(`Reference: ${application._id}`);
+  pdf.text(`Opportunity: ${application.opportunity?.title?.en || 'Opportunity'}`);
+  pdf.text(`Status: ${application.status}`);
+  pdf.text(`Submitted: ${application.appliedAt ? new Date(application.appliedAt).toLocaleDateString('en-IN') : '—'}`);
+  pdf.moveDown().fontSize(10).text('This acknowledgement does not contain identity document numbers or other sensitive profile fields.');
+  pdf.end();
 });
 
 export const withdrawMyApplication = asyncHandler(async (req, res) => {

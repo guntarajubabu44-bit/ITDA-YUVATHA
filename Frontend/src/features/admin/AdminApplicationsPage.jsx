@@ -103,6 +103,7 @@ export default function AdminApplicationsPage() {
     queryFn: () => fetchAdminApplicationSchemes(user),
   })
   const query = useQuery({
+<<<<<<< Updated upstream
     queryKey: [
       'admin',
       'applications',
@@ -134,6 +135,16 @@ export default function AdminApplicationsPage() {
     onSuccess: (data) => {
       setResult(data)
       setSelectedIds((data.failed || []).map((item) => item.id))
+=======
+    queryKey: ['admin', 'applications', user?.id, opportunityId],
+    queryFn: () => fetchAdminApplications(user, { opportunityId: opportunityId || undefined, page: 1, limit: 100 }),
+    enabled: Boolean(opportunityId),
+  })
+  const updateMutation = useMutation({
+    mutationFn: () => updateAdminApplications(user, { opportunityId, applicationIds: selectedIds, status, remarks, notifyApplicants: notify }),
+    onSuccess: () => {
+      setSelectedIds([])
+>>>>>>> Stashed changes
       setRemarks('')
       setErrorMessage('')
       queryClient.invalidateQueries({ queryKey: ['admin', 'applications'] })
@@ -172,7 +183,12 @@ export default function AdminApplicationsPage() {
     return <ErrorState title={t('errors.genericTitle')} onRetry={() => { query.refetch(); schemesQuery.refetch() }}>{error?.userMessage || t('errors.network')}</ErrorState>
   }
 
+<<<<<<< Updated upstream
   const options = (schemesQuery.data?.items || []).map((item) => ({ value: item.id, label: item.title }))
+=======
+  const items = query.data?.items || []
+  const options = (opportunitiesQuery.data.items || []).map((item) => ({ value: item.id, label: item.title }))
+>>>>>>> Stashed changes
   const allVisibleSelected = items.length > 0 && items.every((item) => selectedIds.includes(item.id))
   const toggleOne = (id, checked) => setSelectedIds((current) => checked ? [...new Set([...current, id])] : current.filter((value) => value !== id))
   const toggleVisible = (checked) => setSelectedIds((current) => checked
@@ -199,6 +215,7 @@ export default function AdminApplicationsPage() {
 
   return (
     <div className="space-y-6">
+<<<<<<< Updated upstream
       <header className="pattern-forest overflow-hidden rounded-3xl bg-forest-800 p-5 text-white shadow-card sm:p-7">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl">
@@ -212,6 +229,22 @@ export default function AdminApplicationsPage() {
               {t('admin.queue.slaBanner', { hours: pageData.slaHours })}
             </p>
           )}
+=======
+      <header>
+        <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('admin.brand')}</p>
+        <h1 className="mt-2 text-3xl font-extrabold tracking-normal text-ink">{t('admin.applications.title')}</h1>
+        <p className="mt-2 text-muted">{t('admin.applications.description')}</p>
+      </header>
+      {query.data?.isDemo && <p className="rounded-2xl border border-saffron-200 bg-saffron-50 p-4 text-sm leading-6 text-saffron-800">{t('data.sampleNotice')}</p>}
+
+      <Card className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:items-end">
+        <Select label={t('admin.applications.filterOpportunity')} value={opportunityId} onChange={(event) => { setOpportunityId(event.target.value); setSelectedIds([]) }} options={options} placeholder={t('admin.applications.allOpportunities')} />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Select label={t('admin.applications.newStatus')} value={status} onChange={(event) => setStatus(event.target.value)} options={STATUSES.map((value) => ({ value, label: t(`youth.statuses.${value}`) }))} />
+          <Input label={t('admin.applications.remarks')} value={remarks} onChange={(event) => setRemarks(event.target.value)} placeholder={t('admin.applications.remarksPlaceholder')} />
+          <Checkbox label={t('admin.applications.notifyApplicants')} checked={notify} onChange={(event) => setNotify(event.target.checked)} />
+          <Button onClick={() => updateMutation.mutate()} disabled={!selectedIds.length} loading={updateMutation.isPending}>{t('admin.applications.applyBulk', { count: selectedIds.length })}</Button>
+>>>>>>> Stashed changes
         </div>
         <div className="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
           <StatTile icon={ClipboardList} label={t('admin.queue.tabs.needsAction')} value={summary.needsAction} tone="bg-saffron-400 text-forest-900" active={queue === 'needsAction'} onClick={() => changeQueue('needsAction')} />

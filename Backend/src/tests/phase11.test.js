@@ -10,10 +10,12 @@ import { District } from '../models/District.model.js';
 import { Itda } from '../models/Itda.model.js';
 import { Notification } from '../models/Notification.model.js';
 import { NotificationLog } from '../models/NotificationLog.model.js';
+import { Otp } from '../models/Otp.model.js';
 import { Opportunity } from '../models/Opportunity.model.js';
 import { SupportTicket } from '../models/SupportTicket.model.js';
 import { User } from '../models/User.model.js';
 import { clearMemoryCache } from '../services/cache.service.js';
+import { hashToken } from '../utils/crypto.js';
 
 function signToken(role, { id = new mongoose.Types.ObjectId().toString(), itdaId = null } = {}) {
   return jwt.sign({ sub: id, role, itdaId }, env.jwt.accessSecret, { expiresIn: '15m' });
@@ -121,7 +123,62 @@ describe('Phase 11 Support, i18n, Hardening, Docs & E2E Critical Flow', () => {
     await disconnectDB();
   });
 
+  describe('Youth registration age boundaries', () => {
+    it.each([
+      [17, 400],
+      [18, 201],
+      [30, 201],
+      [31, 400],
+    ])(
+      'accepts age %i with the current 18–30 rule (expected status %i)',
+      async (age, expectedStatus) => {
+        const mobile = `9700000${String(age).padStart(2, '0')}1`;
+        const otp = '123456';
+        await Otp.create({
+          mobile,
+          purpose: 'register',
+          otpHash: hashToken(`${mobile}:register:${otp}`),
+          attempts: 0,
+          maxAttempts: 5,
+          lastSentAt: new Date(),
+          expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+        });
+        const response = await request(app)
+          .post('/api/v1/auth/register')
+          .send({
+            fullName: `Age Boundary ${age}`,
+            dob: dobForAge(age).toISOString(),
+            gender: 'female',
+            mobile,
+            otp,
+            password: 'TestPassword123',
+            itda: String(paderuItda._id),
+            educationQualification: 'graduate',
+          });
+
+        expect(response.status).toBe(expectedStatus);
+        await User.deleteMany({ mobile });
+      }
+    );
+  });
+
   describe('Help & Support Tickets (Create / Track / Respond / ITDA Scope)', () => {
+    it('accepts the public website contact form and mounts the production auth/profile routes', async () => {
+      const contact = await request(app).post('/api/v1/support/contact').send({
+        name: 'Website Visitor',
+        email: 'visitor@example.com',
+        message: 'I need help finding an opportunity in my area.',
+      });
+      expect(contact.status).toBe(201);
+      expect(contact.body.data.received).toBe(true);
+      expect(await SupportTicket.countDocuments({ submitterEmail: 'visitor@example.com' })).toBe(1);
+
+      const loginValidation = await request(app).post('/api/v1/auth/login').send({});
+      expect(loginValidation.status).toBe(400);
+      const profileUnauthorized = await request(app).get('/api/v1/users/me');
+      expect(profileUnauthorized.status).toBe(401);
+    });
+
     it('supports youth ticket lifecycle and ITDA-scoped admin responses', async () => {
       const t1 = await request(app)
         .post('/api/v1/support/tickets')

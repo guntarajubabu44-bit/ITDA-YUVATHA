@@ -45,7 +45,7 @@ export default function ItdaDetailPage() {
       <header className="mt-4 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('itda.title')}</p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{t('itda.detailTitle', { name: itda.name })}</h1>
+          <h1 className="mt-2 text-3xl font-extrabold tracking-normal text-ink sm:text-4xl">{t('itda.detailTitle', { name: itda.name })}</h1>
         </div>
         {itda.isDemo && <Badge variant="warning">{t('data.sample')}</Badge>}
       </header>

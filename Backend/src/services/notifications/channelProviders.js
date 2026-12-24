@@ -2,12 +2,14 @@ import { defaultEmailProvider } from './providers/emailProvider.js';
 import { defaultPushProvider } from './providers/pushProvider.js';
 import { defaultSmsProvider } from './providers/smsProvider.js';
 import { defaultWhatsappProvider } from './providers/whatsappProvider.js';
+import { env } from '../../config/env.js';
+import { testNotificationProvider } from './providers/testProvider.js';
 
 const providers = {
-  push: defaultPushProvider,
-  sms: defaultSmsProvider,
-  email: defaultEmailProvider,
-  whatsapp: defaultWhatsappProvider,
+  push: env.isTest ? (payload) => testNotificationProvider('push', payload) : defaultPushProvider,
+  sms: env.isTest ? (payload) => testNotificationProvider('sms', payload) : defaultSmsProvider,
+  email: env.isTest ? (payload) => testNotificationProvider('email', payload) : defaultEmailProvider,
+  whatsapp: env.isTest ? (payload) => testNotificationProvider('whatsapp', payload) : defaultWhatsappProvider,
 };
 
 export function setChannelProviders(overrides = {}) {
@@ -15,10 +17,10 @@ export function setChannelProviders(overrides = {}) {
 }
 
 export function resetChannelProviders() {
-  providers.push = defaultPushProvider;
-  providers.sms = defaultSmsProvider;
-  providers.email = defaultEmailProvider;
-  providers.whatsapp = defaultWhatsappProvider;
+  providers.push = env.isTest ? (payload) => testNotificationProvider('push', payload) : defaultPushProvider;
+  providers.sms = env.isTest ? (payload) => testNotificationProvider('sms', payload) : defaultSmsProvider;
+  providers.email = env.isTest ? (payload) => testNotificationProvider('email', payload) : defaultEmailProvider;
+  providers.whatsapp = env.isTest ? (payload) => testNotificationProvider('whatsapp', payload) : defaultWhatsappProvider;
 }
 
 export async function sendPush(payload) {

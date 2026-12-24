@@ -19,7 +19,7 @@ export default function AdminAuditPage() {
     <div className="space-y-6">
       <header>
         <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('admin.brand')}</p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{t('admin.audit.title')}</h1>
+        <h1 className="mt-2 text-3xl font-extrabold tracking-normal text-ink">{t('admin.audit.title')}</h1>
         <p className="mt-2 text-muted">{t('admin.audit.description')}</p>
       </header>
       {query.data.isDemo && <p className="rounded-2xl border border-saffron-200 bg-saffron-50 p-4 text-sm leading-6 text-saffron-800">{t('data.sampleNotice')}</p>}

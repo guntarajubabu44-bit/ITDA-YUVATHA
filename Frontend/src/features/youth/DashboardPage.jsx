@@ -4,7 +4,13 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Badge, Card, EmptyState, ErrorState, Skeleton } from '../../components/ui'
 import OpportunityCard from '../opportunities/OpportunityCard'
+<<<<<<< Updated upstream
 import { fetchDashboardApplications, fetchYouthDashboard } from './api'
+=======
+import { fetchYouthDashboard } from './api'
+import MyPathPage from './MyPathPage'
+import { USE_MYPATH } from '../../services/runtimeConfig'
+>>>>>>> Stashed changes
 
 function DashboardLoading() {
   const { t } = useTranslation()
@@ -45,6 +51,8 @@ export default function DashboardPage() {
     refetchOnWindowFocus: true,
   })
 
+  if (USE_MYPATH) return <MyPathPage />
+
   if (query.isLoading) return <DashboardLoading />
   if (query.isError) {
     return <div className="container-page py-10"><ErrorState title={t('errors.genericTitle')} onRetry={() => query.refetch()}>{query.error?.userMessage || t('errors.network')}</ErrorState></div>
@@ -58,7 +66,7 @@ export default function DashboardPage() {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('app.name')}</p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{t('youth.dashboardTitle')}</h1>
+          <h1 className="mt-2 text-3xl font-extrabold tracking-normal text-ink sm:text-4xl">{t('youth.dashboardTitle')}</h1>
           <p className="mt-3 leading-7 text-muted">{t('youth.dashboardDescription')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -200,7 +208,7 @@ export default function DashboardPage() {
         ) : <EmptyState title={t('youth.noRecommendations')}>{t('youth.noRecommendationsBody')}</EmptyState>}
       </section>
 
-      <section className="grid gap-5 lg:grid-cols-2">
+      <section>
         <Card>
           <div className="flex items-center gap-3">
             <CalendarDays className="h-6 w-6 text-forest-700" aria-hidden="true" />
@@ -217,6 +225,7 @@ export default function DashboardPage() {
             </ul>
           ) : <p className="mt-4 text-sm text-muted">{t('youth.noDeadlines')}</p>}
         </Card>
+<<<<<<< Updated upstream
         <Card>
           <h2 className="text-xl font-bold text-ink">{t('youth.currentSchemesTitle')}</h2>
           <p className="mt-2 text-sm leading-6 text-muted">{t('youth.currentSchemesDescription', { count: dashboard.recommendedOpportunities.length })}</p>
@@ -224,6 +233,8 @@ export default function DashboardPage() {
             {t('youth.viewAll')}<ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </Card>
+=======
+>>>>>>> Stashed changes
       </section>
 
       <div className="grid gap-3 sm:grid-cols-2">

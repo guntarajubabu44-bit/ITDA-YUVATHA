@@ -4,7 +4,12 @@ import Footer from './Footer'
 import MobileBottomNav from './MobileBottomNav'
 import Navbar from './Navbar'
 import PwaInstallPrompt from './PwaInstallPrompt'
+<<<<<<< Updated upstream
 import YuvathaAssistant from './YuvathaAssistant'
+=======
+import PwaUpdatePrompt from './PwaUpdatePrompt'
+import { OfflineBanner } from '../ui'
+>>>>>>> Stashed changes
 
 export default function MainLayout() {
   const { t } = useTranslation()
@@ -14,7 +19,9 @@ export default function MainLayout() {
         {t('accessibility.skipToContent')}
       </a>
       <Navbar />
+      <OfflineBanner />
       <PwaInstallPrompt />
+      <PwaUpdatePrompt />
       <main id="main-content" tabIndex="-1" className="flex-1 outline-none"><Outlet /></main>
       <Footer />
       <MobileBottomNav />

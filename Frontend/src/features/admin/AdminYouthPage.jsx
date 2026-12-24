@@ -105,7 +105,7 @@ export default function AdminYouthPage() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('admin.brand')}</p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{t('admin.youth.title')}</h1>
+          <h1 className="mt-2 text-3xl font-extrabold tracking-normal text-ink">{t('admin.youth.title')}</h1>
           <p className="mt-2 text-muted">{t('admin.youth.description')}</p>
         </div>
         <Button variant="outline" onClick={exportRows}><Download className="h-4 w-4" aria-hidden="true" />{t('admin.exportCsv')}</Button>

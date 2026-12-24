@@ -1,0 +1,22 @@
+:root {
+  color-scheme: light;
+  --forest-50: #eff7f2; --forest-100: #d8ecdf; --forest-200: #b4d9c2; --forest-300: #84bd9b; --forest-400: #4d9b70; --forest-500: #287d52; --forest-600: #17643f; --forest-700: #145235; --forest-800: #113f2d; --forest-900: #0d3023;
+  --saffron-50: #fff9ed; --saffron-100: #ffefcf; --saffron-200: #ffdfa1; --saffron-300: #ffd071; --saffron-400: #f6b83e; --saffron-500: #d99518; --saffron-600: #ad700f; --saffron-700: #82520d; --saffron-800: #5e3c0d; --saffron-900: #402b0c;
+  --clay-50: #fff3ef; --clay-100: #ffe0d7; --clay-200: #ffc1b0; --clay-300: #f49b83; --clay-400: #df735b; --clay-500: #c6533d; --clay-600: #a63d2d; --clay-700: #843125; --clay-800: #64271f; --clay-900: #491f1a;
+  --sand-50: #fffdf8; --sand-100: #faf6ec; --sand-200: #f0e8d8; --sand-300: #e4d9c3; --sand-400: #d3c4a9; --sand-500: #baa98d; --sand-600: #98866b; --sand-700: #74644e; --sand-800: #514638; --sand-900: #342e26;
+  --ink-50: #f4f6f4; --ink-100: #e6eae7; --ink-200: #cbd3cd; --ink-300: #a4b0a7; --ink-400: #78877c; --ink-500: #59685d; --ink-600: #3f4e43; --ink-700: #2b392f; --ink-800: #1b2920; --ink-900: #111b15;
+  --surface: var(--sand-50); --surface-raised: #ffffff; --border: #d9dfd9; --text: #1b2920; --text-muted: #536258;
+  --primary: #17643f; --primary-hover: #145235; --accent: #82520d; --success: #17643f; --warning: #82520d; --danger: #a63d2d; --info: #245c72; --focus-ring: #17643f; --on-primary: #ffffff; --on-accent: #ffffff; --on-danger: #ffffff;
+  --shadow-card: 0 12px 32px rgb(28 47 34 / 8%); --shadow-soft: 0 4px 16px rgb(28 47 34 / 10%);
+}
+
+.dark {
+  color-scheme: dark;
+  --surface: #151d18; --surface-raised: #202a23; --border: #435247; --text: #f4f6f1; --text-muted: #c0cbc2;
+  --primary: #84bd9b; --primary-hover: #b4d9c2; --accent: #ffdfa1; --success: #84bd9b; --warning: #ffdfa1; --danger: #f49b83; --info: #8ec7dc; --focus-ring: #ffdfa1; --on-primary: #111b15; --on-accent: #111b15; --on-danger: #111b15;
+  --shadow-card: 0 12px 32px rgb(0 0 0 / 25%); --shadow-soft: 0 4px 16px rgb(0 0 0 / 30%);
+}
+
+:root { --motion-fast: 180ms; --motion-normal: 220ms; }
+@media (prefers-reduced-motion: reduce) { :root { --motion-fast: 0ms; --motion-normal: 0ms; } }
+html[data-low-bandwidth="true"] { --motion-fast: 0ms; --motion-normal: 0ms; }

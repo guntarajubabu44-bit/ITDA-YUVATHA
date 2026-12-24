@@ -3,16 +3,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../../app/store'
 import { Badge, Button, Card, ErrorState, Input, Select, Skeleton } from '../../components/ui'
-import { createAdminItda, createAdminMandal, fetchAdminItdas, fetchAdminMandals, updateAdminItda } from './api'
+import { createAdminItda, createAdminMandal, fetchAdminItdas, fetchAdminMandals, fetchSuperAdminDistricts, updateAdminItda } from './api'
 
 export default function AdminMastersPage() {
   const { t } = useTranslation()
   const user = useAuthStore((state) => state.user)
   const queryClient = useQueryClient()
-  const [itdaForm, setItdaForm] = useState({ name: '', slug: '' })
+  const emptyItdaForm = { name: '', slug: '', districtId: '', hq: '' }
+  const [itdaForm, setItdaForm] = useState(emptyItdaForm)
   const [mandalForm, setMandalForm] = useState({ itdaId: '', name: '' })
   const [errorMessage, setErrorMessage] = useState('')
   const itdasQuery = useQuery({ queryKey: ['admin', 'master-itdas'], queryFn: () => fetchAdminItdas(user) })
+  const districtsQuery = useQuery({ queryKey: ['super', 'districts', 'active'], queryFn: () => fetchSuperAdminDistricts({ limit: 100 }) })
   const mandalsQuery = useQuery({
     queryKey: ['admin', 'master-mandals', mandalForm.itdaId],
     queryFn: () => fetchAdminMandals(user, mandalForm.itdaId ? { itdaId: mandalForm.itdaId } : {}),
@@ -23,7 +25,7 @@ export default function AdminMastersPage() {
   }
   const createItdaMutation = useMutation({
     mutationFn: createAdminItda,
-    onSuccess: () => { setItdaForm({ name: '', slug: '' }); setErrorMessage(''); invalidate() },
+    onSuccess: () => { setItdaForm(emptyItdaForm); setErrorMessage(''); invalidate() },
     onError: (error) => setErrorMessage(error.userMessage || t('errors.genericBody')),
   })
   const createMandalMutation = useMutation({
@@ -46,6 +48,8 @@ export default function AdminMastersPage() {
   const itdas = itdasQuery.data.items || []
   const mandals = mandalsQuery.data.items || []
   const itdaOptions = itdas.map((item) => ({ value: item.id, label: item.name }))
+  const districtOptions = (districtsQuery.data?.items || []).map((item) => ({ value: item.id || item._id, label: item.name }))
+  const itdaFormReady = itdaForm.name.trim() && itdaForm.slug.trim() && itdaForm.districtId && itdaForm.hq.trim()
   return (
     <div className="space-y-6">
       <header>
@@ -61,7 +65,9 @@ export default function AdminMastersPage() {
           <h2 className="text-lg font-bold text-ink">{t('admin.masters.addItda')}</h2>
           <Input label={t('admin.masters.itdaName')} value={itdaForm.name} onChange={(event) => setItdaForm((current) => ({ ...current, name: event.target.value }))} />
           <Input label={t('admin.masters.slug')} value={itdaForm.slug} onChange={(event) => setItdaForm((current) => ({ ...current, slug: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') }))} />
-          <Button loading={createItdaMutation.isPending} disabled={!itdaForm.name.trim() || !itdaForm.slug.trim()} onClick={() => createItdaMutation.mutate(itdaForm)}>{t('admin.masters.createItda')}</Button>
+          <Select label={t('admin.masters.district')} value={itdaForm.districtId} onChange={(event) => setItdaForm((current) => ({ ...current, districtId: event.target.value }))} options={districtOptions} placeholder={t('admin.masters.chooseDistrict')} />
+          <Input label={t('admin.masters.hq')} value={itdaForm.hq} onChange={(event) => setItdaForm((current) => ({ ...current, hq: event.target.value }))} />
+          <Button loading={createItdaMutation.isPending} disabled={!itdaFormReady} onClick={() => createItdaMutation.mutate(itdaForm)}>{t('admin.masters.createItda')}</Button>
         </Card>
         <Card className="space-y-4">
           <h2 className="text-lg font-bold text-ink">{t('admin.masters.addMandal')}</h2>

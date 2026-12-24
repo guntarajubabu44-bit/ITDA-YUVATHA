@@ -27,6 +27,7 @@ const knownCodes = new Set(Object.values(API_ERROR_CODES))
 export function getApiErrorDetails(error) {
   const status = error?.response?.status
   const responseCode = error?.response?.data?.code
+  const responseMessage = error?.response?.data?.message
   let code = knownCodes.has(responseCode) ? responseCode : API_ERROR_CODES.UNKNOWN
 
   if (!error?.response) code = API_ERROR_CODES.NETWORK
@@ -39,6 +40,11 @@ export function getApiErrorDetails(error) {
 
   return {
     apiCode: code,
-    userMessage: i18n.t(messageKeys[code]),
+    userMessage:
+      [API_ERROR_CODES.UNAUTHORIZED, API_ERROR_CODES.RATE_LIMITED].includes(code)
+        && typeof responseMessage === 'string'
+        && responseMessage.trim()
+        ? responseMessage
+        : i18n.t(messageKeys[code]),
   }
 }

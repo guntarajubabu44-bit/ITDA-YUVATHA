@@ -1,0 +1,52 @@
+{
+  "name": "@yuvatha/server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node --watch-path=./src src/server.js",
+    "start": "node src/server.js",
+    "test": "npm run test:node && npm run test:jest",
+    "test:node": "node --test",
+    "test:jest": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js --runInBand",
+    "seed:demo": "node seed/yuvatha.js",
+    "seed:nellore": "node seed/nelloreItda.js",
+    "admin:reset-passwords": "node scripts/resetAdminPasswords.js",
+    "migrate:paderu-indexes": "node scripts/migrations/paderuLocationIndexes.js",
+    "migrate:workflow-extension": "node scripts/migrations/workflowExtension.js",
+    "seed:paderu": "node scripts/seed/paderuItda.js",
+    "seed:itdas": "node scripts/seed/allItdas.js",
+    "seed:applied-trainings": "node scripts/seedAppliedTrainings.js"
+  },
+  "dependencies": {
+    "@socket.io/redis-adapter": "^8.3.0",
+    "@yuvatha/shared": "*",
+    "bcrypt": "^6.0.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "exceljs": "^4.4.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "express-validator": "^7.2.1",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongo-sanitize": "^1.1.0",
+    "mongoose": "^9.13.4",
+    "multer": "^2.0.2",
+    "node-cron": "^4.6.0",
+    "nodemailer": "^7.0.10",
+    "pdfkit": "^0.21.0",
+    "redis": "^5.12.5",
+    "socket.io": "^4.8.1",
+    "winston": "^3.18.3",
+    "xss-clean": "^0.1.4"
+  },
+  "devDependencies": {
+    "jest": "^30.5.2",
+    "supertest": "^7.3.2"
+  }
+}

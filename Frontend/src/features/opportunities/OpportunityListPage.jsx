@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Filter, Mic, MicOff } from 'lucide-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { Link, NavLink, useLocation, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { useAuthStore } from '../../app/store'
 import { Button, Card, Drawer, EmptyState, ErrorState, Input, Pagination, Select, Skeleton } from '../../components/ui'
-import { fetchItdas } from '../itda/api'
-import { fetchOpportunities } from './api'
+import { POSTED_OPPORTUNITY_TYPES, fetchOpportunities, fetchOpportunityItdas, fetchStudentOpportunities } from './api'
 import OpportunityCard from './OpportunityCard'
 import OpportunityFilters from './OpportunityFilters'
 
@@ -17,6 +17,31 @@ const pageTitles = {
   skill: 'opportunities.skillTitle',
   apprenticeship: 'opportunities.apprenticeshipTitle',
   job_fair: 'opportunities.jobFairTitle',
+}
+
+// Category tabs: government schemes first, then what ITDA and State offices post.
+const CATEGORY_TABS = [
+  { to: '/opportunities', type: 'scheme' },
+  { to: '/jobs', type: 'job' },
+  { to: '/trainings', type: 'training' },
+  { to: '/exams', type: 'exam' },
+  { to: '/job-fairs', type: 'job_fair' },
+  { to: '/skills', type: 'skill' },
+  { to: '/apprenticeships', type: 'apprenticeship' },
+]
+
+function CategoryTabs() {
+  const { t } = useTranslation()
+  return (
+    <nav aria-label={t('opportunities.categoriesLabel')} className="mt-6 flex gap-2 overflow-x-auto pb-1">
+      {CATEGORY_TABS.map((tab) => (
+        <NavLink key={tab.to} to={tab.to} end
+          className={({ isActive }) => `inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 ${isActive ? 'bg-forest-700 text-white' : 'bg-white text-ink shadow-sm hover:bg-forest-50'}`}>
+          {t(`opportunities.types.${tab.type}`)}
+        </NavLink>
+      ))}
+    </nav>
+  )
 }
 
 function ListSkeleton() {
@@ -37,6 +62,12 @@ export default function OpportunityListPage({ type = 'all' }) {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
   const voiceSupported = Boolean(SpeechRecognition)
   const committedSearch = searchParams.get('q') || ''
+  const location = useLocation()
+  const user = useAuthStore((state) => state.user)
+  const isStudent = ['student', 'youth'].includes(user?.role)
+  // Jobs, trainings, exams and events are matched to each student, so they need a student sign-in.
+  const posted = POSTED_OPPORTUNITY_TYPES.includes(type)
+  const needsSignIn = posted && !isStudent
 
   useEffect(() => setSearchDraft(committedSearch), [committedSearch])
 
@@ -66,13 +97,14 @@ export default function OpportunityListPage({ type = 'all' }) {
   }, [searchParams, type])
 
   const opportunitiesQuery = useQuery({
-    queryKey: ['opportunities', params],
-    queryFn: () => fetchOpportunities(params),
+    queryKey: [posted ? 'student-opportunities' : 'opportunities', params],
+    queryFn: () => (posted ? fetchStudentOpportunities(params) : fetchOpportunities(params)),
+    enabled: !needsSignIn,
     placeholderData: keepPreviousData,
   })
   const itdasQuery = useQuery({
     queryKey: ['itdas', 'filter-options'],
-    queryFn: () => fetchItdas({ page: 1, limit: 50 }),
+    queryFn: fetchOpportunityItdas,
   })
 
   const updateFilter = (key, value) => {
@@ -163,8 +195,9 @@ export default function OpportunityListPage({ type = 'all' }) {
       <header className="max-w-3xl">
         <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('app.name')}</p>
         <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{t(pageTitles[type] || pageTitles.all)}</h1>
-        <p className="mt-3 leading-7 text-muted">{t('opportunities.listDescription')}</p>
+        <p className="mt-3 leading-7 text-muted">{t(posted ? 'opportunities.matchedDescription' : 'opportunities.listDescription')}</p>
       </header>
+      <CategoryTabs />
 
       <div className="mt-7 grid items-start gap-6 lg:grid-cols-[270px_minmax(0,1fr)]">
         <aside className="hidden lg:block">
@@ -224,7 +257,7 @@ export default function OpportunityListPage({ type = 'all' }) {
 
           <div className="mt-5 flex items-center justify-between gap-3">
             <p aria-live="polite" className="text-sm font-semibold text-muted">
-              {opportunitiesQuery.isLoading
+              {needsSignIn ? '' : opportunitiesQuery.isLoading
                 ? t('styleguide.loading')
                 : t('opportunities.results', {
                   count: pagination?.total || 0,
@@ -235,7 +268,12 @@ export default function OpportunityListPage({ type = 'all' }) {
           </div>
 
           <div className="mt-4">
-            {opportunitiesQuery.isLoading && <ListSkeleton />}
+            {needsSignIn && (
+              <EmptyState title={t('opportunities.signInTitle')} action={<Link to="/student/login" state={{ from: location }} className="inline-flex min-h-11 items-center rounded-xl bg-forest-600 px-5 text-sm font-bold text-white hover:bg-forest-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">{t('opportunities.signInAction')}</Link>}>
+                {t('opportunities.signInBody')}
+              </EmptyState>
+            )}
+            {opportunitiesQuery.isLoading && !needsSignIn && <ListSkeleton />}
             {opportunitiesQuery.isError && (
               <ErrorState title={t('errors.genericTitle')} onRetry={() => opportunitiesQuery.refetch()}>
                 {opportunitiesQuery.error?.userMessage || t('errors.network')}

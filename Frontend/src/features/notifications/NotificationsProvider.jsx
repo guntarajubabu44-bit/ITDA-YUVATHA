@@ -1,9 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../../app/store'
 import { USE_MOCK_API } from '../../services/runtimeConfig'
 import { fetchNotifications } from './api'
 import { listenForForegroundPush } from './push'
+import { handleItdaApplicationChanged } from './applicationUpdates'
 
 const NotificationsContext = createContext(null)
 
@@ -24,6 +26,7 @@ function clearLegacyNotificationCache() {
 }
 
 export function NotificationsProvider({ children }) {
+  const { t } = useTranslation()
   const user = useAuthStore((state) => state.user)
   const accessToken = useAuthStore((state) => state.accessToken)
   const queryClient = useQueryClient()
@@ -51,6 +54,8 @@ export function NotificationsProvider({ children }) {
     },
     enabled: Boolean(user),
     staleTime: 30_000,
+    refetchInterval: USE_MOCK_API ? 5_000 : false,
+    refetchIntervalInBackground: false,
   })
 
   useEffect(() => {
@@ -76,7 +81,12 @@ export function NotificationsProvider({ children }) {
       if (!notification?.id) return
       queryClient.setQueryData(previewKey, (data) => {
         if (!data) return data
-        return { ...data, items: mergeNotification(data.items || [], notification) }
+        const isNew = !notification.isRead && !(data.items || []).some((item) => item.id === notification.id)
+        return {
+          ...data,
+          items: mergeNotification(data.items || [], notification),
+          ...(isNew && Number.isFinite(data.unreadCount) ? { unreadCount: data.unreadCount + 1 } : {}),
+        }
       })
       queryClient.setQueryData(feedKey, (data) => {
         if (!data) return data
@@ -108,11 +118,28 @@ export function NotificationsProvider({ children }) {
       })
       socket.on('connect', () => {
         setConnectionState('connected')
-        socket.emit('join', { userId: user.id })
       })
       socket.on('disconnect', () => setConnectionState('disconnected'))
       socket.on('connect_error', () => setConnectionState('disconnected'))
       socket.on('notification:new', addNotification)
+      socket.on('application:changed', (payload) => {
+        handleItdaApplicationChanged({
+          user,
+          payload,
+          queryClient,
+          setToastNotification,
+          t,
+        })
+      })
+      socket.on('admin:accounts:changed', () => {
+        if (user.role === 'super_admin') {
+          queryClient.invalidateQueries({ queryKey: ['super', 'admins'] })
+          queryClient.invalidateQueries({ queryKey: ['super-admin', 'accounts'] })
+        }
+        if (user.role === 'state_admin') {
+          queryClient.invalidateQueries({ queryKey: ['state', 'itda-admins'] })
+        }
+      })
     }).catch((error) => {
       if (!active) return
       console.warn('Unable to load real-time notifications.', error)
@@ -169,7 +196,7 @@ export function NotificationsProvider({ children }) {
       stopPushListener()
       socket?.disconnect()
     }
-  }, [accessToken, feedKey, previewKey, queryClient, soundEnabled, user])
+  }, [accessToken, feedKey, previewKey, queryClient, soundEnabled, t, user])
 
   const value = useMemo(() => ({
     notifications: previewQuery.data?.items || [],

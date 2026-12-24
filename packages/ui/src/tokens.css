@@ -1,0 +1,174 @@
+/*
+ * The Pathway design tokens.
+ * Colour scales are fixed brand values; semantic colours switch between light and dark.
+ * Keep the scale values in step with tokens.js (test/tokens.test.js checks this).
+ */
+:root {
+  color-scheme: light;
+
+  /* Colour scales */
+  --pathway-forest-50: #f8f3ff;
+  --pathway-forest-100: #f0e5ff;
+  --pathway-forest-200: #e2ccff;
+  --pathway-forest-300: #c9a3f5;
+  --pathway-forest-400: #a879e3;
+  --pathway-forest-500: #854bc5;
+  --pathway-forest-600: #6500a8;
+  --pathway-forest-700: #53008a;
+  --pathway-forest-800: #430071;
+  --pathway-forest-900: #320052;
+  --pathway-turmeric-50: #fff8ed;
+  --pathway-turmeric-100: #ffebd1;
+  --pathway-turmeric-200: #ffdaac;
+  --pathway-turmeric-300: #f8b86a;
+  --pathway-turmeric-400: #f28c28;
+  --pathway-turmeric-500: #d97013;
+  --pathway-turmeric-600: #b95a0c;
+  --pathway-turmeric-700: #954508;
+  --pathway-turmeric-800: #743507;
+  --pathway-turmeric-900: #572906;
+  --pathway-terracotta-50: #fff3ef;
+  --pathway-terracotta-100: #ffe2d8;
+  --pathway-terracotta-200: #ffc4b0;
+  --pathway-terracotta-300: #ff9c7d;
+  --pathway-terracotta-400: #f87550;
+  --pathway-terracotta-500: #e9532e;
+  --pathway-terracotta-600: #ca3b1c;
+  --pathway-terracotta-700: #a82f19;
+  --pathway-terracotta-800: #88291b;
+  --pathway-terracotta-900: #70251b;
+  --pathway-cream-50: #f5f7fc;
+  --pathway-cream-100: #eef2fa;
+  --pathway-cream-200: #e2e9f5;
+  --pathway-cream-300: #cdd7e8;
+  --pathway-cream-400: #b1bfd8;
+  --pathway-cream-500: #95a7c6;
+  --pathway-ink-50: #f4f7fc;
+  --pathway-ink-100: #e8eef8;
+  --pathway-ink-200: #d1dcec;
+  --pathway-ink-300: #afc1dc;
+  --pathway-ink-400: #8298be;
+  --pathway-ink-500: #61779d;
+  --pathway-ink-600: #435a81;
+  --pathway-ink-700: #2d456e;
+  --pathway-ink-800: #193766;
+  --pathway-ink-900: #102b5c;
+  --pathway-slate-50: #f8fafc;
+  --pathway-slate-100: #f1f5f9;
+  --pathway-slate-200: #e2e8f0;
+  --pathway-slate-300: #cbd5e1;
+  --pathway-slate-400: #94a3b8;
+  --pathway-slate-500: #64748b;
+  --pathway-slate-600: #475569;
+  --pathway-slate-700: #334155;
+  --pathway-slate-800: #1e293b;
+  --pathway-slate-900: #0f172a;
+  --pathway-green-50: #edf8f3;
+  --pathway-green-100: #d6f0e4;
+  --pathway-green-200: #afe1cb;
+  --pathway-green-300: #7ac9a9;
+  --pathway-green-400: #43aa83;
+  --pathway-green-500: #178b68;
+  --pathway-green-600: #087a58;
+  --pathway-green-700: #086248;
+  --pathway-green-800: #094d3b;
+  --pathway-green-900: #073d30;
+  --pathway-teal-50: #ecfbfb;
+  --pathway-teal-100: #d0f4f4;
+  --pathway-teal-200: #a1e8e9;
+  --pathway-teal-300: #63d2d6;
+  --pathway-teal-400: #24b2b8;
+  --pathway-teal-500: #008c91;
+  --pathway-teal-600: #00777c;
+  --pathway-teal-700: #006166;
+  --pathway-teal-800: #064e52;
+  --pathway-teal-900: #073e42;
+  --pathway-navy-50: #f2f5fb;
+  --pathway-navy-100: #e4ebf7;
+  --pathway-navy-200: #c9d6ec;
+  --pathway-navy-300: #a2b9dc;
+  --pathway-navy-400: #7295c6;
+  --pathway-navy-500: #4b72ac;
+  --pathway-navy-600: #35588f;
+  --pathway-navy-700: #254577;
+  --pathway-navy-800: #193766;
+  --pathway-navy-900: #102b5c;
+
+  /* Semantic colours (RGB channels, so Tailwind can apply opacity) */
+  --pathway-surface: 255 255 255;
+  --pathway-surface-raised: 255 255 255;
+  --pathway-surface-muted: 245 247 252;
+  --pathway-text-primary: 16 43 92;
+  --pathway-text-secondary: 71 85 105;
+  --pathway-border: 205 215 232;
+  --pathway-border-strong: 112 130 160;
+  --pathway-focus: 101 0 168;
+  --pathway-success: 8 122 88;
+  --pathway-warning: 149 69 8;
+  --pathway-danger: 168 47 25;
+  --pathway-info: 0 97 102;
+  --pathway-accent: 101 0 168;
+  --pathway-on-accent: 255 255 255;
+  --pathway-pattern-opacity: 1;
+
+  /* Typography */
+  --pathway-font-heading: Manrope, 'Noto Sans Telugu', 'Noto Sans Devanagari', sans-serif;
+  --pathway-font-body: Inter, 'Noto Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', sans-serif;
+
+  /* Motion */
+  --pathway-motion-fast: 120ms;
+  --pathway-motion-normal: 180ms;
+  --pathway-motion-slow: 280ms;
+  --pathway-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Spacing */
+  --pathway-space-1: 0.25rem;
+  --pathway-space-2: 0.5rem;
+  --pathway-space-3: 0.75rem;
+  --pathway-space-4: 1rem;
+  --pathway-space-6: 1.5rem;
+  --pathway-space-8: 2rem;
+  --pathway-space-12: 3rem;
+
+  /* Radius */
+  --pathway-radius-control: 0.75rem;
+  --pathway-radius-card: 1.25rem;
+  --pathway-radius-panel: 2rem;
+  --pathway-radius-pill: 9999px;
+
+  /* Shadow */
+  --pathway-shadow-card: 0 12px 32px rgb(16 43 92 / 7%);
+  --pathway-shadow-soft: 0 4px 16px rgb(16 43 92 / 9%);
+  --pathway-shadow-overlay: 0 24px 64px rgb(15 23 42 / 20%);
+
+  /* Legacy aliases used by existing apps */
+  --yuvatha-color-forest-600: var(--pathway-forest-600);
+  --yuvatha-color-ink: #102b5c;
+  --yuvatha-color-canvas: #f5f7fc;
+  --yuvatha-font-sans: var(--pathway-font-body);
+}
+
+.dark,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --pathway-surface: 14 27 53;
+  --pathway-surface-raised: 24 43 76;
+  --pathway-surface-muted: 22 39 71;
+  --pathway-text-primary: 245 247 252;
+  --pathway-text-secondary: 202 214 235;
+  --pathway-border: 61 82 120;
+  --pathway-border-strong: 133 153 190;
+  --pathway-focus: 207 169 255;
+  --pathway-success: 93 220 159;
+  --pathway-warning: 255 197 99;
+  --pathway-danger: 255 151 145;
+  --pathway-info: 88 215 219;
+  --pathway-accent: 207 169 255;
+  --pathway-on-accent: 31 16 49;
+  --pathway-pattern-opacity: 0.7;
+  --pathway-shadow-card: 0 12px 32px rgb(0 0 0 / 30%);
+  --pathway-shadow-soft: 0 4px 16px rgb(0 0 0 / 35%);
+  --pathway-shadow-overlay: 0 24px 64px rgb(0 0 0 / 50%);
+  --yuvatha-color-ink: #f5f7fc;
+  --yuvatha-color-canvas: #0e1b35;
+}

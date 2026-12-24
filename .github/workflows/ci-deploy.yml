@@ -1,0 +1,224 @@
+name: Yuvatha CI and deployment
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run docs:api:check
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-results
+          path: '*/test-results/'
+          retention-days: 7
+      - run: npm run build
+      - run: npm run check:bundle
+      - run: npm run build-storybook
+      - name: Start the Docker Compose stack
+        env:
+          SEED_ADMIN_PASSWORD: ci-admin-password-${{ github.run_id }}
+          SEED_STUDENT_PASSWORD: ci-student-password-${{ github.run_id }}
+        run: |
+          mkdir -p deploy/env
+          cat > deploy/env/.env <<EOF
+          NODE_ENV=development
+          JWT_SECRET=$(openssl rand -hex 32)
+          JWT_REFRESH_SECRET=$(openssl rand -hex 32)
+          OTP_PEPPER=$(openssl rand -hex 32)
+          TOTP_ENCRYPTION_KEY=$(openssl rand -hex 32)
+          CLIENT_STUDENT_URL=http://localhost:5174
+          CLIENT_ADMIN_URL=http://localhost:5173
+          OTP_MODE=test
+          ADMIN_MFA_DISABLED=false
+          VIRUS_SCAN_REQUIRED=false
+          LOAD_TEST_MODE=true
+          EOF
+          docker compose up --build --detach
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://localhost:5000/api/health; then
+              break
+            fi
+            if [ "$attempt" = 30 ]; then docker compose logs; exit 1; fi
+            sleep 2
+          done
+          # Demo data, plus the students the load test submits applications for.
+          docker compose exec -T \
+            -e SEED_ADMIN_PASSWORD -e SEED_STUDENT_PASSWORD -e SEED_LOAD_STUDENTS=20 \
+            server node seed/yuvatha.js
+      - name: Lighthouse (student pages, at least 90 in every category)
+        run: npx --yes @lhci/cli@0.18.0 autorun --config=lighthouserc.cjs
+        env:
+          LHCI_BASE_URL: http://localhost:5174
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse
+          path: .lighthouseci/
+          retention-days: 14
+      - uses: grafana/setup-k6-action@v1
+      - name: Load smoke test (login, scheme list, application submit, reports)
+        run: k6 run -e PROFILE=smoke -e LOAD_STUDENTS=20 load/k6/yuvatha.js
+        env:
+          SEED_ADMIN_PASSWORD: ci-admin-password-${{ github.run_id }}
+          SEED_STUDENT_PASSWORD: ci-student-password-${{ github.run_id }}
+      - name: Stop the Docker Compose stack
+        if: always()
+        run: |
+          if [ "${{ job.status }}" != "success" ]; then docker compose logs --tail 200; fi
+          docker compose down --volumes --remove-orphans
+
+  # Per-role administrator flows and the student live tracker, against the real API and a
+  # throwaway MongoDB database (each spec drops and re-seeds its own *_e2e database).
+  e2e-roles:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ['27017:27017']
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e:roles
+      - run: npx playwright test -c playwright.realtime.config.js
+        working-directory: client-student
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-roles-results
+          path: '*/test-results/'
+          retention-days: 7
+
+  # Screenshot comparison inside the pinned Playwright image, so fonts render the same as when
+  # the linux baselines were made (docs/runbook.md#visual-baselines).
+  visual:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm run test:visual
+        env:
+          HOME: /root
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: visual-diffs
+          path: client-student/test-results/
+          retention-days: 7
+
+  publish-and-deploy:
+    needs: [verify, e2e-roles, visual]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ github.ref == 'refs/heads/main' && 'staging' || 'production' }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE_NAMESPACE: ghcr.io/${{ github.repository_owner }}
+      IMAGE_TAG: ${{ github.ref == 'refs/heads/main' && format('staging-{0}', github.sha) || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Validate deployment variables
+        env:
+          STUDENT_SITE_URL: ${{ vars.STUDENT_SITE_URL }}
+          ADMIN_SITE_URL: ${{ vars.ADMIN_SITE_URL }}
+          STUDENT_SOCKET_URL: ${{ vars.STUDENT_SOCKET_URL }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+        run: |
+          for name in STUDENT_SITE_URL ADMIN_SITE_URL STUDENT_SOCKET_URL DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS DEPLOY_PATH; do
+            if [ -z "${!name}" ]; then
+              echo "Missing required GitHub Environment value: $name" >&2
+              exit 1
+            fi
+          done
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: server/Dockerfile
+          push: true
+          tags: ${{ env.IMAGE_NAMESPACE }}/yuvatha-server:${{ env.IMAGE_TAG }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: client-student/Dockerfile
+          push: true
+          tags: ${{ env.IMAGE_NAMESPACE }}/yuvatha-student:${{ env.IMAGE_TAG }}
+          build-args: |
+            VITE_API_URL=/api
+            VITE_SOCKET_URL=${{ vars.STUDENT_SOCKET_URL }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: client-admin/Dockerfile
+          push: true
+          tags: ${{ env.IMAGE_NAMESPACE }}/yuvatha-admin:${{ env.IMAGE_TAG }}
+          build-args: |
+            VITE_API_URL=/api
+            VITE_SOCKET_URL=${{ vars.ADMIN_SOCKET_URL }}
+            VITE_CLIENT_STUDENT_URL=${{ vars.STUDENT_SITE_URL }}
+      - name: Deploy over SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+        run: |
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/yuvatha_deploy"
+          chmod 600 "$HOME/.ssh/yuvatha_deploy"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+          ssh -i "$HOME/.ssh/yuvatha_deploy" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd '$DEPLOY_PATH' && export IMAGE_NAMESPACE='$IMAGE_NAMESPACE' IMAGE_TAG='$IMAGE_TAG' && docker compose -f docker-compose.production.yml pull && docker compose -f docker-compose.production.yml up -d --remove-orphans"

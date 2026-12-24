@@ -1,17 +1,19 @@
 import { useEffect } from 'react'
 import { ArrowLeft, CalendarDays, Download, MapPin, Share2, Users } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Badge, Button, Card, EmptyState, ErrorState, Skeleton } from '../../components/ui'
 import { useAuthStore } from '../../app/store'
 import { fetchOpportunity } from './api'
+import PostedOpportunityDetail from './PostedOpportunityDetail'
 
 function formatDate(value, language) {
   if (!value) return null
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return null
-  return new Intl.DateTimeFormat(language === 'te' ? 'te-IN' : 'en-IN', {
+  const locale = language === 'te' ? 'te-IN' : language === 'hi' ? 'hi-IN' : 'en-IN'
+  return new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -28,6 +30,13 @@ function isSafeDocumentUrl(value) {
 }
 
 export default function OpportunityDetailPage() {
+  const [searchParams] = useSearchParams()
+  // Jobs, trainings, exams and events posted by offices have their own student view.
+  if (searchParams.get('source') === 'itda') return <PostedOpportunityDetail />
+  return <SchemeDetailPage />
+}
+
+function SchemeDetailPage() {
   const { id } = useParams()
   const { t, i18n } = useTranslation()
   const location = useLocation()
@@ -143,7 +152,7 @@ export default function OpportunityDetailPage() {
             <h2 className="text-lg font-bold text-ink">{t('opportunities.eligibility')}</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               <Badge variant="success">{t('opportunities.ageRange', { min: opportunity.ageMin ?? 18, max: opportunity.ageMax ?? 30 })}</Badge>
-              <Badge variant="outline">{t(`opportunities.qualifications.${qualificationKey}`, { defaultValue: t('data.notAvailable') })}</Badge>
+              <Badge variant="outline">{t(`opportunities.qualifications.${qualificationKey}`, { defaultValue: qualificationKey })}</Badge>
             </div>
             {opportunity.mode && <p className="mt-4 text-sm text-muted">{t('opportunities.mode')}: {t(`opportunities.modes.${opportunity.mode}`, { defaultValue: t('data.notAvailable') })}</p>}
           </Card>

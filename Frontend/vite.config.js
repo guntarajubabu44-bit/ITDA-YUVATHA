@@ -1,6 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { fileURLToPath } from 'node:url'
+
+const frontendRoot = fileURLToPath(new URL('.', import.meta.url))
+const sharedDataDirectory = fileURLToPath(new URL('../shared/', import.meta.url))
 
 export default defineConfig({
   plugins: [
@@ -74,4 +78,15 @@ export default defineConfig({
       },
     }),
   ],
+  server: {
+    fs: {
+      allow: [frontendRoot, sharedDataDirectory],
+    },
+    proxy: {
+      '/api': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+      },
+    },
+  },
 })

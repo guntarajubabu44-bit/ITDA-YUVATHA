@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Copy, FileText, Pencil, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../../app/store'
@@ -12,11 +13,15 @@ import {
   updateAdminOpportunity,
 } from './api'
 
+const OPPORTUNITY_FILTER_TYPES = ['all', 'training', 'job', 'exam', 'skill', 'notification', 'job_fair']
+
 export default function AdminManagePage() {
   const { t } = useTranslation()
   const user = useAuthStore((state) => state.user)
   const queryClient = useQueryClient()
-  const [type, setType] = useState('all')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const queryType = searchParams.get('type')
+  const [type, setType] = useState(() => OPPORTUNITY_FILTER_TYPES.includes(queryType) ? queryType : 'all')
   const [editing, setEditing] = useState(null)
   const [editValues, setEditValues] = useState({ title: '', description: '' })
   const [deleteTarget, setDeleteTarget] = useState(null)
@@ -26,6 +31,9 @@ export default function AdminManagePage() {
     queryKey: ['admin', 'opportunities', user?.id, type],
     queryFn: () => fetchAdminOpportunities(user, { type, page: 1, limit: 50 }),
   })
+  useEffect(() => {
+    setType(OPPORTUNITY_FILTER_TYPES.includes(queryType) ? queryType : 'all')
+  }, [queryType])
   const reportQuery = useQuery({
     queryKey: ['admin', 'delivery-report', user?.id, reportId],
     queryFn: () => fetchAdminDeliveryReport(user, reportId),
@@ -60,7 +68,7 @@ export default function AdminManagePage() {
   if (query.isError) return <ErrorState title={t('errors.genericTitle')} onRetry={() => query.refetch()}>{query.error?.userMessage || t('errors.network')}</ErrorState>
 
   const items = query.data.items || []
-  const typeOptions = ['all', 'training', 'job', 'exam', 'skill', 'notification'].map((value) => ({ value, label: value === 'all' ? t('admin.allTypes') : t(`admin.create.types.${value}`) }))
+  const typeOptions = OPPORTUNITY_FILTER_TYPES.map((value) => ({ value, label: value === 'all' ? t('admin.allTypes') : value === 'job_fair' ? 'Events' : t(`admin.create.types.${value}`) }))
   const openEdit = (item) => {
     setEditing(item)
     setEditValues({ title: item.title, description: item.description })
@@ -76,7 +84,16 @@ export default function AdminManagePage() {
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{t('admin.manage.title')}</h1>
           <p className="mt-2 text-muted">{t('admin.manage.description')}</p>
         </div>
-        <Select aria-label={t('admin.manage.filterType')} value={type} onChange={(event) => setType(event.target.value)} options={typeOptions} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Select aria-label={t('admin.manage.filterType')} value={type} onChange={(event) => {
+            const value = event.target.value
+            setType(value)
+            setSearchParams(value === 'all' ? {} : { type: value }, { replace: true })
+          }} options={typeOptions} />
+          <Link to={`/admin/create${type === 'all' ? '' : `?type=${encodeURIComponent(type)}`}`}>
+            <Button size="sm">Create {type === 'all' ? 'opportunity' : type === 'job_fair' ? 'event' : type}</Button>
+          </Link>
+        </div>
       </header>
       {query.data.isDemo && <p className="rounded-2xl border border-saffron-200 bg-saffron-50 p-4 text-sm leading-6 text-saffron-800">{t('data.sampleNotice')}</p>}
       {errorMessage && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{errorMessage}</p>}

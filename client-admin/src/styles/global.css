@@ -1,0 +1,176 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: var(--yuvatha-font-sans);
+  color: var(--yuvatha-color-ink);
+  background: var(--yuvatha-color-canvas);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  line-height: 1.7;
+}
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+}
+
+html[lang='te'] {
+  font-family: 'Noto Sans Telugu', Inter, sans-serif;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  line-height: 1.7;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  color: #fff;
+  background: var(--yuvatha-color-forest-600);
+}
+
+:focus-visible {
+  outline-offset: 3px;
+}
+
+@layer components {
+  .container-page {
+    @apply container;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html[data-low-bandwidth='true'] *,
+html[data-low-bandwidth='true'] *::before,
+html[data-low-bandwidth='true'] *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+html[data-low-bandwidth='true'] .low-bandwidth-decoration {
+  display: none !important;
+}
+
+html[lang='te'] :is(h1, h2, h3, p, a, button, label, td, th) {
+  overflow-wrap: anywhere;
+}
+
+@media print {
+  .admin-print-hidden,
+  .admin-shell-header {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+  }
+}
+
+/*
+ * Dark mode. The workspace shell and the new Review desk, Decision board and Command center use
+ * the semantic Pathway tokens, which switch on their own. The older admin pages were written with
+ * fixed slate and white utilities; these rules map the common ones onto the same tokens so every
+ * page stays readable in dark mode without rewriting it.
+ */
+:root.dark {
+  color: rgb(var(--pathway-text-primary));
+  background: rgb(var(--pathway-surface));
+}
+
+.dark :is(.bg-white, .bg-slate-50\/50) {
+  background-color: rgb(var(--pathway-surface-raised));
+}
+
+.dark
+  :is(
+    .bg-slate-50,
+    .bg-slate-100,
+    .bg-slate-200,
+    .hover\:bg-slate-50:hover,
+    .hover\:bg-slate-100:hover
+  ) {
+  background-color: rgb(var(--pathway-surface-muted));
+}
+
+.dark :is(.text-slate-950, .text-slate-900, .text-slate-800, .text-ink) {
+  color: rgb(var(--pathway-text-primary));
+}
+
+.dark :is(.text-slate-700, .text-slate-600, .text-slate-500, .text-muted) {
+  color: rgb(var(--pathway-text-secondary));
+}
+
+.dark
+  :is(
+    .border-slate-100,
+    .border-slate-200,
+    .border-slate-300,
+    .divide-slate-100 > * + *,
+    .divide-slate-200 > * + *
+  ) {
+  border-color: rgb(var(--pathway-border));
+}
+
+.dark :is(.text-forest-700, .text-forest-800, .text-forest-900) {
+  color: rgb(var(--pathway-accent));
+}
+
+.dark :is(.bg-forest-50, .bg-forest-100, .bg-green-50) {
+  background-color: rgb(var(--pathway-success) / 0.15);
+}
+
+.dark :is(.text-green-700, .text-green-800) {
+  color: rgb(var(--pathway-success));
+}
+
+.dark :is(.bg-red-50) {
+  background-color: rgb(var(--pathway-danger) / 0.15);
+}
+
+.dark :is(.text-red-700, .text-red-800) {
+  color: rgb(var(--pathway-danger));
+}
+
+.dark :is(.bg-blue-50) {
+  background-color: rgb(var(--pathway-info) / 0.15);
+}
+
+.dark :is(.text-blue-800, .text-blue-900) {
+  color: rgb(var(--pathway-info));
+}
+
+.dark :is(input, select, textarea):not([type='checkbox'], [type='radio']) {
+  color: rgb(var(--pathway-text-primary));
+  background-color: rgb(var(--pathway-surface));
+  border-color: rgb(var(--pathway-border-strong));
+}

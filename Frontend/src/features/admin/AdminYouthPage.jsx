@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Download, Eye } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { fetchItdas } from '../itda/api'
+import { fetchItdaMandals, fetchMandalPanchayats, fetchPanchayatVillages, fetchItdas } from '../itda/api'
 import { useAuthStore } from '../../app/store'
 import { Badge, Button, Card, Drawer, ErrorState, Input, Pagination, Select, Skeleton } from '../../components/ui'
-import { fetchAdminMandals, fetchAdminYouth, fetchAdminYouthMember } from './api'
+import { fetchAdminYouth, fetchAdminYouthMember } from './api'
 import { adminItdaLabel, adminItdaScope, downloadCsv } from './utils'
 
 const PAGE_SIZE = 12
@@ -15,7 +15,10 @@ export default function AdminYouthPage() {
   const user = useAuthStore((state) => state.user)
   const isStateAdmin = user?.role === 'state_admin'
   const scopeId = adminItdaScope(user)
-  const [filters, setFilters] = useState({ q: '', itdaId: scopeId, mandalId: '', ageMin: '', ageMax: '', qualification: '', gender: '' })
+  const [filters, setFilters] = useState({
+    q: '', itdaId: scopeId, mandalId: '', panchayatId: '', gramPanchayatId: '', villageId: '',
+    ageMin: '', ageMax: '', qualification: '', gender: '',
+  })
   const [page, setPage] = useState(1)
   const [selectedId, setSelectedId] = useState(null)
   const [exportError, setExportError] = useState('')
@@ -27,8 +30,19 @@ export default function AdminYouthPage() {
   const selectedItdaId = isStateAdmin ? filters.itdaId : scopeId
   const mandalsQuery = useQuery({
     queryKey: ['admin', 'mandal-options', user?.id, selectedItdaId],
-    queryFn: () => fetchAdminMandals(user, selectedItdaId ? { itdaId: selectedItdaId } : {}),
-    enabled: Boolean(selectedItdaId || isStateAdmin),
+    queryFn: () => fetchItdaMandals(selectedItdaId),
+    enabled: Boolean(selectedItdaId),
+  })
+  const panchayatsQuery = useQuery({
+    queryKey: ['admin', 'panchayat-options', filters.mandalId],
+    queryFn: () => fetchMandalPanchayats(filters.mandalId),
+    enabled: Boolean(filters.mandalId),
+  })
+  const selectedPanchayatId = filters.gramPanchayatId || filters.panchayatId
+  const villagesQuery = useQuery({
+    queryKey: ['admin', 'village-options', selectedPanchayatId],
+    queryFn: () => fetchPanchayatVillages(selectedPanchayatId),
+    enabled: Boolean(selectedPanchayatId),
   })
   const query = useQuery({
     queryKey: ['admin', 'youth', user?.id, filters, page],
@@ -42,7 +56,13 @@ export default function AdminYouthPage() {
 
   const updateFilter = (key, value) => {
     setPage(1)
-    setFilters((current) => ({ ...current, [key]: value, ...(key === 'itdaId' ? { mandalId: '' } : {}) }))
+    setFilters((current) => ({
+      ...current,
+      [key]: value,
+      ...(key === 'itdaId' ? { mandalId: '', panchayatId: '', gramPanchayatId: '', villageId: '' } : {}),
+      ...(key === 'mandalId' ? { panchayatId: '', gramPanchayatId: '', villageId: '' } : {}),
+      ...(['panchayatId', 'gramPanchayatId'].includes(key) ? { villageId: '' } : {}),
+    }))
   }
   const itdaOptions = useMemo(() => isStateAdmin
     ? (itdasQuery.data?.items || []).map((item) => ({ value: item.id, label: item.name }))
@@ -51,14 +71,19 @@ export default function AdminYouthPage() {
   if (query.isLoading || (isStateAdmin && itdasQuery.isLoading)) {
     return <div className="space-y-4" role="status" aria-label={t('styleguide.skeleton')}><Skeleton className="h-12 w-1/2" /><Skeleton className="h-20 rounded-3xl" /><Skeleton className="h-96 rounded-3xl" /></div>
   }
-  if (query.isError || (isStateAdmin && itdasQuery.isError) || mandalsQuery.isError) {
-    const error = query.error || itdasQuery.error || mandalsQuery.error
-    return <ErrorState title={t('errors.genericTitle')} onRetry={() => { query.refetch(); itdasQuery.refetch(); mandalsQuery.refetch() }}>{error?.userMessage || t('errors.network')}</ErrorState>
+  if (query.isError || (isStateAdmin && itdasQuery.isError) || mandalsQuery.isError || panchayatsQuery.isError || villagesQuery.isError) {
+    const error = query.error || itdasQuery.error || mandalsQuery.error || panchayatsQuery.error || villagesQuery.error
+    return <ErrorState title={t('errors.genericTitle')} onRetry={() => { query.refetch(); itdasQuery.refetch(); mandalsQuery.refetch(); panchayatsQuery.refetch(); villagesQuery.refetch() }}>{error?.userMessage || t('errors.network')}</ErrorState>
   }
 
   const result = query.data
   const rows = result.items || []
   const mandalOptions = (mandalsQuery.data?.items || []).map((mandal) => ({ value: mandal.id, label: mandal.name }))
+  const panchayats = panchayatsQuery.data?.items || []
+  const panchayatOptions = panchayats.map((item) => ({ value: item.id, label: item.name }))
+  const villageFromMandal = (mandalsQuery.data?.items || []).find((item) => item.id === filters.mandalId)?.villages || []
+  const villageRecords = selectedPanchayatId ? villagesQuery.data?.items || [] : villageFromMandal
+  const villageOptions = villageRecords.map((item) => ({ value: item.id, label: item.name }))
   const qualificationValues = ['intermediate', 'diploma', 'degree', 'postgraduate']
   const genderValues = ['female', 'male', 'nonBinary', 'preferNotToSay']
 
@@ -93,6 +118,35 @@ export default function AdminYouthPage() {
           <Input label={t('admin.youth.search')} value={filters.q} onChange={(event) => updateFilter('q', event.target.value)} placeholder={t('admin.youth.searchPlaceholder')} />
           {isStateAdmin && <Select label={t('admin.youth.itda')} value={filters.itdaId} onChange={(event) => updateFilter('itdaId', event.target.value)} options={itdaOptions} placeholder={t('admin.allItdas')} />}
           <Select label={t('admin.youth.mandal')} value={filters.mandalId} onChange={(event) => updateFilter('mandalId', event.target.value)} options={mandalOptions} placeholder={t('admin.allMandals')} />
+          {panchayatOptions.length > 0 && (
+            <Select
+              label={t('admin.youth.gramPanchayat')}
+              value={selectedPanchayatId}
+              onChange={(event) => {
+                const option = panchayats.find((item) => item.id === event.target.value)
+                setFilters((current) => ({
+                  ...current,
+                  panchayatId: option?.type === 'panchayat' ? event.target.value : '',
+                  gramPanchayatId: option?.type === 'gram_panchayat' ? event.target.value : '',
+                  villageId: '',
+                }))
+                setPage(1)
+              }}
+              options={panchayatOptions}
+              placeholder={t('admin.allGramPanchayats')}
+              disabled={!filters.mandalId || panchayatsQuery.isLoading}
+            />
+          )}
+          {villageOptions.length > 0 && (
+            <Select
+              label={t('admin.youth.village')}
+              value={filters.villageId}
+              onChange={(event) => updateFilter('villageId', event.target.value)}
+              options={villageOptions}
+              placeholder={t('admin.allVillages')}
+              disabled={Boolean(selectedPanchayatId) && villagesQuery.isLoading}
+            />
+          )}
           <Select label={t('admin.youth.qualification')} value={filters.qualification} onChange={(event) => updateFilter('qualification', event.target.value)} options={qualificationValues.map((value) => ({ value, label: t(`opportunities.qualifications.${value}`) }))} placeholder={t('admin.anyQualification')} />
           <Select label={t('admin.youth.gender')} value={filters.gender} onChange={(event) => updateFilter('gender', event.target.value)} options={genderValues.map((value) => ({ value, label: t(`youth.genders.${value}`) }))} placeholder={t('admin.anyGender')} />
           <Input type="number" label={t('admin.youth.minAge')} min="18" max="30" value={filters.ageMin} onChange={(event) => updateFilter('ageMin', event.target.value)} />

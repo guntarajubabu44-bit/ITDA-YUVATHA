@@ -6,8 +6,8 @@ import ProtectedRoute from './ProtectedRoute'
 import { renderWithProviders } from '../test/renderWithProviders'
 
 describe('ProtectedRoute', () => {
-  beforeEach(() => useAuthStore.setState({ accessToken: null, user: null }))
-  afterEach(() => useAuthStore.setState({ accessToken: null, user: null }))
+  beforeEach(() => useAuthStore.setState({ accessToken: null, user: null, hydrated: true }))
+  afterEach(() => useAuthStore.setState({ accessToken: null, user: null, hydrated: true }))
 
   function renderRoute(roles, route = '/private') {
     return renderWithProviders(
@@ -25,6 +25,21 @@ describe('ProtectedRoute', () => {
     useAuthStore.setState({ user: { id: 'youth-1', role: 'youth' } })
     renderRoute(['youth'])
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+  })
+
+  it('redirects the student dashboard to its separate login route', () => {
+    renderWithProviders(
+      <Routes>
+        <Route element={<ProtectedRoute roles={['student', 'youth']} />}>
+          <Route path="/student/dashboard" element={<h1>Student dashboard</h1>} />
+        </Route>
+        <Route path="/student/login" element={<h1>Student sign in</h1>} />
+        <Route path="/admin/login" element={<h1>Admin sign in</h1>} />
+      </Routes>,
+      { route: '/student/dashboard' },
+    )
+
+    expect(screen.getByRole('heading', { name: 'Student sign in' })).toBeInTheDocument()
   })
 
   it('denies a signed-in user whose role is not allowed', () => {

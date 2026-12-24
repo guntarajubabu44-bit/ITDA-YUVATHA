@@ -9,6 +9,13 @@ export default class ErrorBoundary extends Component {
     return { hasError: true }
   }
 
+  componentDidUpdate(previousProps) {
+    // Clear the error screen when the user navigates to another page.
+    if (this.state.hasError && previousProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false })
+    }
+  }
+
   render() {
     if (this.state.hasError) {
       const t = i18n.t.bind(i18n)

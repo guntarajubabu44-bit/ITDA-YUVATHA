@@ -1,0 +1,9 @@
+{
+  "_meta": {
+    "status": "scaffold",
+    "note": "Hindi translations for the redesigned student UI. Add keys from en.json; missing keys fall back to English."
+  },
+  "common": {
+    "languages": { "en": "English", "te": "తెలుగు", "hi": "हिन्दी" }
+  }
+}

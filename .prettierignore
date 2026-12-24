@@ -1,0 +1,9 @@
+node_modules
+**/dist
+**/coverage
+package-lock.json
+**/test-results/
+**/playwright-report/
+**/__screenshots__/
+.lighthouseci/
+docs/api/README.md

@@ -1,0 +1,21 @@
+{
+  "name": "@yuvatha/shared",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./application": "./src/application.js",
+    "./schemas/application-decision": "./src/schemas/applicationDecision.js",
+    "./types": "./src/api.d.ts",
+    "./eligibility": "./src/eligibility.js",
+    "./realtime": "./src/realtime.js"
+  },
+  "types": "./src/api.d.ts",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "zod": "^4.1.11"
+  }
+}

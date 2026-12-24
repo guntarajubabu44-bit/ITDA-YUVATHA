@@ -17,8 +17,15 @@ export function getEligibility(profile, opportunity) {
     reasons.push({ key: 'age', min: minAge, max: maxAge })
   }
 
-  const requiredQualification = opportunity.qualification || 'any'
-  if ((qualificationRank[profile.qualification] ?? -1) < (qualificationRank[requiredQualification] ?? 0)) {
+  const requiredQualification = String(opportunity.qualification || 'any').trim().toLowerCase()
+  const studentQualification = String(profile.qualification || '').trim().toLowerCase()
+  const requiredRank = qualificationRank[requiredQualification]
+  const studentRank = qualificationRank[studentQualification]
+  if (
+    requiredQualification !== 'any'
+    && ((requiredRank !== undefined && studentRank !== undefined && studentRank < requiredRank)
+      || (requiredRank === undefined && studentQualification !== requiredQualification))
+  ) {
     reasons.push({ key: 'qualification', required: requiredQualification })
   }
 

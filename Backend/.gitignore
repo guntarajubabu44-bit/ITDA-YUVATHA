@@ -1,3 +1,11 @@
+<<<<<<< HEAD
+.env
+.env.*
+!.env.example
+node_modules/
+coverage/
+npm-debug.log*
+=======
 # Dependencies
 node_modules/
 
@@ -24,3 +32,4 @@ tmp/
 Thumbs.db
 .vscode/
 .idea/
+>>>>>>> e4aafd0f7d29b42f3182bcc7d68e0f6bdcf48050

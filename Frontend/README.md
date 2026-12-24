@@ -10,7 +10,7 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-Open the local URL printed by Vite. The development API uses MSW sample responses by default (`VITE_USE_MOCK_API=true`) and keeps `VITE_API_URL=/api` so the service worker can intercept requests. To use a backend, set `VITE_USE_MOCK_API=false` and configure `VITE_API_URL`; `VITE_SOCKET_URL` is reserved for realtime features. Never put credentials or private keys in Vite environment variables.
+Open the local URL printed by Vite. The frontend connects to the API by default (`VITE_USE_MOCK_API=false`) and keeps `VITE_API_URL=/api` for the Vite proxy. Start the root `server/` project with its configured environment and MongoDB. MSW sample responses are opt-in for local UI work only; set `VITE_USE_MOCK_API=true` to enable them. Never put credentials or private keys in Vite environment variables.
 
 ## Public pages
 
@@ -28,16 +28,16 @@ Routes are lazy-loaded. UI copy is translated in Telugu and English; the languag
 
 ## Mock API and backend contract
 
-Feature API modules call the shared Axios client. MSW intercepts those requests only in development when `VITE_USE_MOCK_API=true`; production builds always use the configured API. Sample opportunities, stats, and ITDAs are marked as demo data; verify notices with the responsible office. The worker is `public/mockServiceWorker.js`.
+Feature API modules call the shared Axios client. MSW intercepts those requests only in development when `VITE_USE_MOCK_API=true`; production builds always use the configured API. The worker is `public/mockServiceWorker.js`.
 
 The frontend expects these endpoints (with the API base URL ending in `/api`):
 
 | Method | Endpoint | Response |
 | --- | --- | --- |
 | GET | `/stats` | `{ registeredYouth, activeTrainings, itdasCovered, isDemo? }` |
-| GET | `/opportunities` | `{ items, pagination: { page, pageSize, total, totalPages }, isDemo? }`; accepts `q`, `type`, `category`, `itda`, `qualification`, `mode`, `lastDate`, `status`, `sort`, `page`, `limit` |
-| GET | `/opportunities/:id` | Opportunity object with title, summary, dates, eligibility, ITDA, and optional document links |
-| GET | `/itdas` | `{ items, pagination, isDemo? }`; accepts `q`, `page`, `limit` |
+| GET | `/schemes` | `{ items }`; accepts `q` and returns active schemes |
+| GET | `/schemes/:id` | `{ scheme }` with eligibility and required documents |
+| GET | `/locations/itdas` | `{ items, isDemo: false }` |
 | GET | `/itdas/:slug` | ITDA object with `about`, `mandals`, `activeTrainings`, and `contactOfficer` |
 | POST | `/support` | `{ received: true }` |
 | GET | `/notifications?page=1&limit=50` | `{ items, unreadCount, pagination, isDemo? }`; items include `id`, `title`, `body`, `type`, `isRead`, `createdAt`, and optional ITDA/eligibility/deep-link fields |
@@ -59,7 +59,7 @@ The frontend expects these endpoints (with the API base URL ending in `/api`):
 
 List and detail requests send `Accept-Language` for Telugu/English localization. API errors are classified in `src/services/apiErrors.js` and shown with localized, non-server-provided messages. Do not send sensitive identity or certificate information through this public support form.
 
-The backend implementation is not included in this workspace (`Backend/` currently contains only placeholder HTML). Registration, login, and OTP endpoints/payloads are not specified here. Do not treat the mock `/auth/demo-youth` endpoint as production authentication. Confirm the backend's OpenAPI contract before wiring those flows or claiming end-to-end authentication coverage.
+The live Student Dashboard is backed by the root `server/` project and MongoDB. It uses authenticated `GET /youth/dashboard`, `GET /student/applications`, and `GET /student/applications/:id` endpoints; live scheme recommendations and opportunity details come from `/schemes`. Submissions use `POST /student/schemes/:id/applications` with the scheme's required documents and document types. Dashboard data is refreshed every 30 seconds and when the page regains focus. Keep `VITE_USE_MOCK_API=false` for live data; demo responses are available only as an explicit development option.
 
 ## Real-time and push notifications
 

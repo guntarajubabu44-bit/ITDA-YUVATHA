@@ -1,4 +1,5 @@
 import api from '../../services/axios'
+import { fetchItdas } from '../itda/api'
 
 export async function fetchHomeStats() {
   const { data } = await api.get('/stats')
@@ -11,6 +12,5 @@ export async function fetchLatestOpportunities() {
 }
 
 export async function fetchHomeItdas() {
-  const { data } = await api.get('/itdas', { params: { page: 1, limit: 8 } })
-  return data
+  return fetchItdas({ page: 1, limit: 8 })
 }

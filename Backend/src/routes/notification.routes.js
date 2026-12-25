@@ -42,6 +42,16 @@ router.patch(
   validate({ params: notificationIdParamSchema }),
   notificationController.markAsRead
 );
+router.patch(
+  '/:id/unread',
+  validate({ params: notificationIdParamSchema }),
+  notificationController.markAsUnread
+);
+router.delete(
+  '/:id',
+  validate({ params: notificationIdParamSchema }),
+  notificationController.deleteMyNotification
+);
 
 // Admin delivery reports & resend failed (ITDA-scoped)
 router.get(

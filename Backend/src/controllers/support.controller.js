@@ -14,6 +14,22 @@ export const createTicket = asyncHandler(async (req, res) => {
   });
 });
 
+export const createCallbackRequest = asyncHandler(async (req, res) => {
+  const ticket = await supportService.createSupportTicket({
+    category: 'other',
+    priority: 'medium',
+    subject: 'Youth requested a counsellor call-back',
+    description: req.body.message || 'Please call me back about opportunities and services.',
+    preferredTimeWindow: req.body.preferredTimeWindow,
+  }, req.user);
+  return sendResponse(res, { statusCode: 201, message: 'Call-back request received', data: ticket });
+});
+
+export const createPublicContact = asyncHandler(async (req, res) => {
+  const result = await supportService.createPublicContact(req.body);
+  return sendResponse(res, { statusCode: 201, message: 'Support message received', data: result });
+});
+
 export const listMyTickets = asyncHandler(async (req, res) => {
   const result = await supportService.listMyTickets(req.user.id, getQuery(req));
   return sendResponse(res, { message: 'Support tickets fetched successfully', data: result });

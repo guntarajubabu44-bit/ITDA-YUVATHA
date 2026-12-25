@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Bell, Check, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { ChannelBadge, DeadlineRing, EligibilityChip, TrustBadge } from '../../components/ui'
 
 function dateLabel(date, locale) {
   const parsed = new Date(date)
@@ -34,6 +35,12 @@ export default function NotificationCard({ notification, onRead, onUnread, onDel
             {notification.qualification && <span className="rounded-full bg-white px-2.5 py-1">{t(`opportunities.qualifications.${notification.qualification}`, { defaultValue: notification.qualification })}</span>}
             {remainingDays !== null && remainingDays >= 0 && <span>{t('notifications.daysRemaining', { count: remainingDays })}</span>}
             <time dateTime={notification.createdAt}>{dateLabel(notification.createdAt, i18n.language === 'te' ? 'te-IN' : 'en-IN')}</time>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {notification.itdaName && <TrustBadge itda={notification.itdaName} />}
+            {notification.opportunityId && <EligibilityChip variant="eligible" reasons={['Matches your saved profile']} />}
+            {notification.deadline && remainingDays !== null && remainingDays >= 0 && <DeadlineRing daysLeft={remainingDays} totalDays={30} label={t('notifications.daysRemaining', { count: remainingDays })} />}
+            {notification.lastDeliveredChannel && <span className="inline-flex items-center gap-1 text-xs text-muted">Last alert came by <ChannelBadge channel={notification.lastDeliveredChannel} /></span>}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {notification.opportunityId && <Link to={`/opportunities/${encodeURIComponent(notification.opportunityId)}`} className="inline-flex min-h-11 items-center rounded-xl bg-forest-600 px-4 text-sm font-semibold text-white hover:bg-forest-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2">{t('notifications.apply')}</Link>}

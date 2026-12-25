@@ -33,10 +33,7 @@ export function decryptSensitive(payload) {
   const [ivHex, tagHex, dataHex] = parts;
   const decipher = crypto.createDecipheriv(ALGORITHM, getAesKey(), Buffer.from(ivHex, 'hex'));
   decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
-  const decrypted = Buffer.concat([
-    decipher.update(Buffer.from(dataHex, 'hex')),
-    decipher.final(),
-  ]);
+  const decrypted = Buffer.concat([decipher.update(Buffer.from(dataHex, 'hex')), decipher.final()]);
   return decrypted.toString('utf8');
 }
 

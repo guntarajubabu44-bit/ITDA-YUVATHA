@@ -177,15 +177,18 @@ describe('Phase 8 Real-Time Socket.io & Mobile Support', () => {
       try {
         const paderuYouthEvents = [];
         const chinturYouthEvents = [];
+        const readSyncEvents = [];
         const paderuAdminCounters = [];
         const chinturAdminCounters = [];
         const stateAdminCounters = [];
 
         paderuYouthSock.on('notification:new', (msg) => paderuYouthEvents.push(msg));
         chinturYouthSock.on('notification:new', (msg) => chinturYouthEvents.push(msg));
+        paderuYouthSock.on('notification:read-sync', (msg) => readSyncEvents.push(msg));
         paderuAdminSock.on('dashboard:counters', (msg) => paderuAdminCounters.push(msg));
         chinturAdminSock.on('dashboard:counters', (msg) => chinturAdminCounters.push(msg));
         stateAdminSock.on('dashboard:counters', (msg) => stateAdminCounters.push(msg));
+        paderuYouthSock.emit('join', { userId: String(chinturYouth._id), role: ROLES.STATE_ADMIN, itdaId: String(chinturItda._id) });
 
         // Publish Paderu-only opportunity
         const res = await request(app)
@@ -207,6 +210,9 @@ describe('Phase 8 Real-Time Socket.io & Mobile Support', () => {
         expect(paderuYouthEvents).toHaveLength(1);
         expect(paderuYouthEvents[0].title.en).toContain('Paderu Live Coding Batch');
         expect(chinturYouthEvents).toHaveLength(0);
+        await request(app).patch(`/api/v1/notifications/${paderuYouthEvents[0].id}/read`).set('Authorization', `Bearer ${paderuYouthToken}`).expect(200);
+        await new Promise((r) => setTimeout(r, 40));
+        expect(readSyncEvents).toContainEqual(expect.objectContaining({ id: paderuYouthEvents[0].id, isRead: true }));
 
         // Paderu admin & State admin received dashboard:counters; Chintur admin did NOT
         expect(paderuAdminCounters).toHaveLength(1);

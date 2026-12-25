@@ -30,7 +30,7 @@ Routes are lazy-loaded. UI copy is translated in Telugu and English; the languag
 
 Feature API modules call the shared Axios client. MSW intercepts those requests only in development when `VITE_USE_MOCK_API=true`; production builds always use the configured API. The worker is `public/mockServiceWorker.js`.
 
-The frontend expects these endpoints (with the API base URL ending in `/api`):
+The following table describes the frontend's MSW demo contract at `/api`; it is not the backend route map. The backend defaults to `/api/v1` and has a separate contract, so use its OpenAPI document when integrating real services:
 
 | Method | Endpoint | Response |
 | --- | --- | --- |
@@ -59,7 +59,11 @@ The frontend expects these endpoints (with the API base URL ending in `/api`):
 
 List and detail requests send `Accept-Language` for Telugu/English localization. API errors are classified in `src/services/apiErrors.js` and shown with localized, non-server-provided messages. Do not send sensitive identity or certificate information through this public support form.
 
+<<<<<<< Updated upstream
 The live Student Dashboard is backed by the root `server/` project and MongoDB. It uses authenticated `GET /youth/dashboard`, `GET /student/applications`, and `GET /student/applications/:id` endpoints; live scheme recommendations and opportunity details come from `/schemes`. Submissions use `POST /student/schemes/:id/applications` with the scheme's required documents and document types. Dashboard data is refreshed every 30 seconds and when the page regains focus. Keep `VITE_USE_MOCK_API=false` for live data; demo responses are available only as an explicit development option.
+=======
+The backend implementation is in `../Backend/`; it exposes a versioned API under `/api/v1` by default. Keep `/api` with `VITE_USE_MOCK_API=true` for the local MSW demo. For a real deployment, set `VITE_USE_MOCK_API=false` and `VITE_API_URL` to the backend URL ending in `/api/v1` (for example, `https://api.example.gov/api/v1`). The frontend and backend currently have endpoints and payloads that do not fully match: the mock-only `/auth/demo-youth` endpoint is not production authentication, and the real backend uses OTP/password routes under `/auth`, applications under `/applications/me`, analytics under `/analytics`, support tickets under `/support/tickets`, and notification device tokens under `/notifications/device-tokens`. Do not treat production login, registration, support submission, admin reporting, or every signed-in feature as end-to-end integrated until those contracts are wired and verified against the backend OpenAPI document at `/api/v1/docs.json`.
+>>>>>>> Stashed changes
 
 ## Real-time and push notifications
 
@@ -120,7 +124,7 @@ Set these build-time variables in the host dashboard; never add credentials or p
 
 | Variable | Production value |
 | --- | --- |
-| `VITE_API_URL` | HTTPS backend URL ending in `/api` |
+| `VITE_API_URL` | HTTPS backend URL ending in `/api/v1` |
 | `VITE_SOCKET_URL` | HTTPS/WSS Socket.IO backend URL, if enabled |
 | `VITE_USE_MOCK_API` | `false` |
 | `VITE_FIREBASE_*` | Public Firebase web-app configuration only, if push is enabled |

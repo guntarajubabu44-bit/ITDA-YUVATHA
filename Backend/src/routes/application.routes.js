@@ -36,6 +36,13 @@ router.get(
 );
 
 router.get(
+  '/me/:id/acknowledgement.pdf',
+  authorize(ROLES.YOUTH),
+  validate({ params: applicationIdParamSchema }),
+  applicationController.downloadMyApplicationAcknowledgement
+);
+
+router.get(
   '/me/:id',
   authorize(ROLES.YOUTH),
   validate({ params: applicationIdParamSchema }),

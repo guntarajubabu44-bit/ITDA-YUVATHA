@@ -64,10 +64,15 @@ export default function AdminReportsPage() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('admin.brand')}</p>
+<<<<<<< Updated upstream
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink">
             {groupBy === 'district' ? 'District-wise applications' : 'ITDA-wise applications'}
           </h1>
           <p className="mt-2 text-muted">Application counts and area details for the selected period.</p>
+=======
+          <h1 className="mt-2 text-3xl font-extrabold tracking-normal text-ink">{t('admin.reports.title')}</h1>
+          <p className="mt-2 text-muted">{t('admin.reports.description')}</p>
+>>>>>>> Stashed changes
         </div>
         <div className="flex flex-wrap gap-2 admin-print-hidden">
           <Select aria-label={t('admin.reports.period')} value={period} onChange={(event) => setPeriod(event.target.value)} options={['month', 'quarter', 'year'].map((value) => ({ value, label: t(`admin.reports.periods.${value}`) }))} />

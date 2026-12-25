@@ -44,14 +44,16 @@ const notificationPrefsSchema = z.object({
 export const registerYouthSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
   dob: z.coerce.date(),
-  gender: z.enum(['male', 'female', 'other']),
+  gender: z.enum(['male', 'female', 'other']).optional(),
   mobile: mobileSchema,
   email: z.string().trim().email().optional(),
   password: z.string().min(8).max(100).optional(),
-  otp: z.string().trim().regex(/^\d{6}$/, 'OTP must be 6 digits').optional(),
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'OTP must be 6 digits'),
   casteCertificate: casteCertSchema.optional(),
   stCertificate: casteCertSchema.optional(),
-  aadhaar: aadhaarSchema.optional(),
   itda: objectIdSchema,
   district: objectIdSchema.optional(),
   mandal: objectIdSchema.optional(),
@@ -74,7 +76,10 @@ export const sendOtpSchema = z.object({
 export const verifyOtpSchema = z.object({
   mobile: mobileSchema,
   purpose: z.enum(OTP_PURPOSES).optional().default('login'),
-  otp: z.string().trim().regex(/^\d{6}$/, 'OTP must be 6 digits'),
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'OTP must be 6 digits'),
 });
 
 export const loginPasswordSchema = z
@@ -90,7 +95,10 @@ export const loginPasswordSchema = z
 
 export const loginOtpSchema = z.object({
   mobile: mobileSchema,
-  otp: z.string().trim().regex(/^\d{6}$/, 'OTP must be 6 digits'),
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'OTP must be 6 digits'),
 });
 
 export const refreshTokenSchema = z.object({
@@ -111,7 +119,10 @@ export const forgotPasswordSchema = z.object({
 
 export const resetPasswordSchema = z.object({
   mobile: mobileSchema,
-  otp: z.string().trim().regex(/^\d{6}$/, 'OTP must be 6 digits'),
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'OTP must be 6 digits'),
   newPassword: z.string().min(8).max(100),
 });
 
@@ -139,7 +150,15 @@ export const updateProfileSchema = z
     message: 'At least one field must be provided for update',
   });
 
-export const updateNotificationPrefsSchema = notificationPrefsSchema.refine(
+export const updateNotificationPrefsSchema = notificationPrefsSchema.extend({
+  quietHours: z.object({
+    enabled: z.boolean().optional(),
+    startHour: z.number().int().min(0).max(23).optional(),
+    endHour: z.number().int().min(0).max(23).optional(),
+    timezone: z.string().trim().min(1).max(64).optional(),
+  }).optional(),
+  digest: z.enum(['immediate', 'daily']).optional(),
+}).refine(
   (data) => Object.keys(data).length > 0,
   { message: 'At least one notification preference must be provided' }
 );

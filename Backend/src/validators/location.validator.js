@@ -56,6 +56,38 @@ export const createItdaSchema = z.object({
   code: optionalCodeSchema,
   district: objectIdSchema,
   headquarters: z.string().trim().max(120).optional().default(''),
+  state: z.string().trim().min(2).max(80).optional().default('Andhra Pradesh'),
+  officeAddress: z.string().trim().max(500).optional().default(''),
+  pinCode: z
+    .string()
+    .trim()
+    .regex(/^$|^\d{6}$/, 'PIN code must contain 6 digits')
+    .optional()
+    .default(''),
+  officialPhone: z.string().trim().max(30).optional().default(''),
+  officialEmail: z
+    .union([z.literal(''), z.string().trim().email().max(254)])
+    .optional()
+    .default(''),
+  projectOfficerName: z.string().trim().max(160).optional().default(''),
+  projectOfficerDesignation: z.string().trim().max(120).optional().default(''),
+  establishmentYear: z.coerce.number().int().min(1800).max(new Date().getFullYear()).optional(),
+  numberOfDistricts: z.coerce.number().min(0).optional(),
+  numberOfMandals: z.coerce.number().min(0).optional(),
+  numberOfGramPanchayats: z.coerce.number().min(0).optional(),
+  numberOfVillages: z.coerce.number().min(0).optional(),
+  tribalPopulation: z.coerce.number().min(0).optional(),
+  totalPopulation: z.coerce.number().min(0).optional(),
+  area: z.coerce.number().min(0).optional(),
+  scheduledAreaStatus: z.enum(['yes', 'no', 'unknown']).optional(),
+  verificationStatus: z.enum(['pending', 'verified', 'rejected']).optional(),
+  sourceName: z.string().trim().max(200).optional(),
+  sourceUrl: z.union([z.literal(''), z.string().url().max(2048)]).optional(),
+  sourceDocument: z.string().trim().max(500).optional(),
+  sourceDate: z.coerce.date().optional(),
+  lastVerifiedAt: z.coerce.date().optional(),
+  verifiedBy: objectIdSchema.optional(),
+  verificationNotes: z.string().trim().max(2000).optional(),
   isMappingEditable: z.boolean().optional().default(true),
   mappingNote: z.string().trim().max(300).optional(),
   isActive: z.boolean().optional().default(true),
@@ -69,6 +101,8 @@ export const updateItdaSchema = createItdaSchema
 
 export const listItdaQuerySchema = baseListQuerySchema.extend({
   district: objectIdSchema.optional(),
+  q: z.string().trim().max(100).optional(),
+  verificationStatus: z.enum(['pending', 'verified', 'rejected']).optional(),
 });
 
 // Mandal schemas

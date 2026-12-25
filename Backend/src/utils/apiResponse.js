@@ -6,7 +6,7 @@ import { translateMessage } from '../config/i18n.js';
  */
 export function sendResponse(
   res,
-  { statusCode = 200, success = true, message = 'Success', data = null, errors = null } = {}
+  { statusCode = 200, success = true, message = 'Success', data = null, errors = null, code } = {}
 ) {
   const lang = res.locals?.lang || 'en';
   const localizedMessage = translateMessage(message, lang);
@@ -16,5 +16,6 @@ export function sendResponse(
     message: localizedMessage,
     data,
     errors,
+    ...(code ? { code } : {}),
   });
 }

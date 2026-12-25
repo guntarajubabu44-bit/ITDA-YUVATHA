@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, CalendarDays, MapPin } from 'lucide-react'
+import { ArrowRight, CalendarDays, CheckCircle2, Circle, Clock3, MapPin, XCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Skeleton } from '../../components/ui'
@@ -18,6 +18,11 @@ function statusVariant(status) {
   if (status === 'under_review' || status === 'under_itda_review' || status === 'itda_verified' || status === 'more_info_needed') return 'warning'
   if (status === 'rejected' || status === 'state_rejected' || status === 'itda_rejected') return 'danger'
   return 'outline'
+}
+
+function StatusIcon({ status }) {
+  const Icon = status === 'selected' || status === 'shortlisted' ? CheckCircle2 : status === 'rejected' ? XCircle : status === 'under_review' ? Clock3 : Circle
+  return <Icon className="mr-1 inline h-4 w-4" aria-hidden="true" />
 }
 
 export default function ApplicationsPage() {
@@ -48,7 +53,7 @@ export default function ApplicationsPage() {
     <div className="container-page space-y-6 py-8 sm:py-12">
       <header>
         <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('app.name')}</p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{t('youth.myApplications')}</h1>
+        <h1 className="mt-2 text-3xl font-extrabold tracking-normal text-ink">{t('youth.myApplications')}</h1>
         <p className="mt-3 leading-7 text-muted">{t('youth.applicationsDescription')}</p>
       </header>
       {query.data.isDemo && <p className="rounded-2xl border border-saffron-200 bg-saffron-50 p-4 text-sm leading-6 text-saffron-800">{t('data.sampleNotice')}</p>}
@@ -61,7 +66,7 @@ export default function ApplicationsPage() {
             <Card key={application.id} className="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={statusVariant(application.status)}>{t(`youth.statuses.${application.status}`)}</Badge>
+                  <Badge variant={statusVariant(application.status)}><StatusIcon status={application.status}/>{t(`youth.statuses.${application.status}`)}</Badge>
                   {application.isDemo && <Badge variant="warning">{t('data.sample')}</Badge>}
                 </div>
                 <h2 className="mt-3 text-lg font-bold text-ink">
@@ -72,6 +77,9 @@ export default function ApplicationsPage() {
                   <span className="inline-flex items-center gap-2"><CalendarDays className="h-4 w-4 text-forest-600" aria-hidden="true" />{t('youth.submittedOn', { date: formatDate(application.submittedAt, i18n.language) })}</span>
                   <span>{t('youth.referenceNumber')}: {application.applicationNo || application.id}</span>
                 </div>
+                <ol className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted" aria-label={t('youth.applicationTimeline')}>
+                  {(application.timeline || []).slice(-3).map((item, index) => <li key={`${item.status}-${item.date}-${index}`} className="flex items-start gap-1"><StatusIcon status={item.status}/><span>{t(`youth.statuses.${item.status}`, { defaultValue: item.status })}{item.remarks ? ` · ${item.remarks}` : ''}</span></li>)}
+                </ol>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Link to={`/applications/${encodeURIComponent(application.id)}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-forest-200 px-4 text-sm font-semibold text-forest-800 hover:bg-forest-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
@@ -114,6 +122,7 @@ export default function ApplicationsPage() {
         onConfirm={() => withdrawTarget && withdrawMutation.mutate(withdrawTarget.id)}
         title={t('youth.withdrawTitle')}
         confirmLabel={t('youth.confirmWithdraw')}
+        loading={withdrawMutation.isPending}
       >
         {t('youth.withdrawBody', { title: withdrawTarget?.title || '' })}
       </ConfirmDialog>

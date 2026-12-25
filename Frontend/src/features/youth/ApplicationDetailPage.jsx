@@ -4,7 +4,7 @@ import { ArrowLeft, Printer } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Badge, Button, Card, ConfirmDialog, ErrorState, Skeleton, Toast } from '../../components/ui'
-import { fetchApplication, withdrawApplication } from './api'
+import { downloadApplicationAcknowledgement, fetchApplication, withdrawApplication } from './api'
 
 function formatDate(value, language) {
   const date = new Date(value)
@@ -34,6 +34,17 @@ export default function ApplicationDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['youth', 'dashboard'] })
     },
   })
+  const acknowledgementMutation = useMutation({
+    mutationFn: () => downloadApplicationAcknowledgement(id),
+    onSuccess: (blob) => {
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `acknowledgement-${id}.pdf`
+      anchor.click()
+      URL.revokeObjectURL(url)
+    },
+  })
 
   if (query.isLoading) return <div className="container-page space-y-4 py-10" role="status" aria-label={t('styleguide.skeleton')}><Skeleton className="h-12 w-2/3" /><Skeleton className="h-80 rounded-3xl" /></div>
   if (query.isError) {
@@ -41,7 +52,6 @@ export default function ApplicationDetailPage() {
   }
 
   const application = query.data
-  const printAcknowledgement = () => window.print()
 
   return (
     <div className="container-page space-y-5 py-8 sm:py-12">
@@ -77,6 +87,7 @@ export default function ApplicationDetailPage() {
               <div className="pb-2">
                 <p className="font-semibold text-ink">{t(`youth.statuses.${item.status}`)}</p>
                 <time dateTime={item.date} className="mt-1 block text-sm text-muted">{formatDate(item.date, i18n.language)}</time>
+                {item.remarks && <p className="mt-1 text-sm leading-6 text-muted">{item.remarks}</p>}
               </div>
             </li>
           ))}
@@ -84,10 +95,16 @@ export default function ApplicationDetailPage() {
       </Card>
 
       <div className="no-print flex flex-col gap-3 sm:flex-row">
+<<<<<<< Updated upstream
         <Button type="button" variant="outline" onClick={printAcknowledgement}><Printer className="h-4 w-4" aria-hidden="true" />{t('youth.downloadAcknowledgement')}</Button>
         {['applied', 'submitted', 'more_info_needed'].includes(application.status) && <Button type="button" variant="danger" onClick={() => setConfirmWithdraw(true)}>{t('youth.withdraw')}</Button>}
+=======
+        <Button type="button" variant="outline" loading={acknowledgementMutation.isPending} onClick={() => acknowledgementMutation.mutate()}><Printer className="h-4 w-4" aria-hidden="true" />{t('youth.downloadAcknowledgement')}</Button>
+        {application.status === 'applied' && <Button type="button" variant="danger" onClick={() => setConfirmWithdraw(true)}>{t('youth.withdraw')}</Button>}
+>>>>>>> Stashed changes
       </div>
       {withdrawMutation.isSuccess && <Toast title={t('youth.withdrawnTitle')}>{t('youth.withdrawnBody')}</Toast>}
+      {acknowledgementMutation.isError && <p role="alert" className="text-sm text-red-700">{acknowledgementMutation.error?.userMessage || t('errors.network')}</p>}
       {withdrawMutation.isError && <p role="alert" className="text-sm text-red-700">{withdrawMutation.error?.userMessage || t('errors.network')}</p>}
       <ConfirmDialog
         open={confirmWithdraw}
@@ -95,6 +112,7 @@ export default function ApplicationDetailPage() {
         onConfirm={() => withdrawMutation.mutate()}
         title={t('youth.withdrawTitle')}
         confirmLabel={t('youth.confirmWithdraw')}
+        loading={withdrawMutation.isPending}
       >
         {t('youth.withdrawBody', { title: application.title })}
       </ConfirmDialog>

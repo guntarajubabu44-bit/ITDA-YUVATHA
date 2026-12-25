@@ -23,6 +23,19 @@ export const markAsRead = asyncHandler(async (req, res) => {
   return sendResponse(res, { message: 'Notification marked as read', data: notification });
 });
 
+export const markAsUnread = asyncHandler(async (req, res) => {
+  const notification = await notificationService.markNotificationUnread(
+    getParams(req).id,
+    req.user.id
+  );
+  return sendResponse(res, { message: 'Notification marked as unread', data: notification });
+});
+
+export const deleteMyNotification = asyncHandler(async (req, res) => {
+  const result = await notificationService.deleteUserNotification(getParams(req).id, req.user.id);
+  return sendResponse(res, { message: 'Notification deleted', data: result });
+});
+
 export const markAllAsRead = asyncHandler(async (req, res) => {
   const data = await notificationService.markAllNotificationsRead(req.user.id);
   return sendResponse(res, { message: 'All notifications marked as read', data });

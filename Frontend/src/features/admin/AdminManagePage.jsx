@@ -81,7 +81,7 @@ export default function AdminManagePage() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('admin.brand')}</p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{t('admin.manage.title')}</h1>
+          <h1 className="mt-2 text-3xl font-extrabold tracking-normal text-ink">{t('admin.manage.title')}</h1>
           <p className="mt-2 text-muted">{t('admin.manage.description')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

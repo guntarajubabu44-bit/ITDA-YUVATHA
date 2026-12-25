@@ -1,13 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Filter, Mic, MicOff } from 'lucide-react'
+import { Filter, Mic, MicOff, X } from 'lucide-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+<<<<<<< Updated upstream
 import { Link, NavLink, useLocation, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../../app/store'
 import { Button, Card, Drawer, EmptyState, ErrorState, Input, Pagination, Select, Skeleton } from '../../components/ui'
 import { POSTED_OPPORTUNITY_TYPES, fetchOpportunities, fetchOpportunityItdas, fetchStudentOpportunities } from './api'
+=======
+import { Link, useSearchParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { BottomSheet, Button, Card, EmptyState, ErrorState, Input, Pagination, Select, Skeleton } from '../../components/ui'
+import { fetchItdas } from '../itda/api'
+import { fetchOpportunities } from './api'
+>>>>>>> Stashed changes
 import OpportunityCard from './OpportunityCard'
 import OpportunityFilters from './OpportunityFilters'
+import { clearFilterParams, updateFilterParams } from './filterParams'
 
 const pageTitles = {
   all: 'opportunities.allTitle',
@@ -19,6 +28,7 @@ const pageTitles = {
   job_fair: 'opportunities.jobFairTitle',
 }
 
+<<<<<<< Updated upstream
 // Category tabs: government schemes first, then what ITDA and State offices post.
 const CATEGORY_TABS = [
   { to: '/opportunities', type: 'scheme' },
@@ -44,6 +54,18 @@ function CategoryTabs() {
   )
 }
 
+=======
+const discoveryTabs = [
+  { type: 'all', path: '/opportunities', key: 'allTitle' },
+  { type: 'training', path: '/trainings', key: 'trainingTitle' },
+  { type: 'job', path: '/jobs', key: 'jobTitle' },
+  { type: 'exam', path: '/exams', key: 'examTitle' },
+  { type: 'skill', path: '/skills', key: 'skillTitle' },
+  { type: 'apprenticeship', path: '/apprenticeships', key: 'apprenticeshipTitle' },
+  { type: 'job_fair', path: '/job-fairs', key: 'jobFairTitle' },
+]
+
+>>>>>>> Stashed changes
 function ListSkeleton() {
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -108,16 +130,13 @@ export default function OpportunityListPage({ type = 'all' }) {
   })
 
   const updateFilter = (key, value) => {
-    const next = new URLSearchParams(searchParams)
-    if (value) next.set(key, value)
-    else next.delete(key)
-    next.delete('page')
+    const next = updateFilterParams(searchParams, key, value)
     setSearchParams(next, { replace: true })
   }
 
   const clearFilters = () => {
     setSearchDraft('')
-    setSearchParams({}, { replace: true })
+    setSearchParams(clearFilterParams(), { replace: true })
   }
 
   const toggleVoiceSearch = () => {
@@ -194,10 +213,19 @@ export default function OpportunityListPage({ type = 'all' }) {
     <div className="container-page py-9 sm:py-12">
       <header className="max-w-3xl">
         <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('app.name')}</p>
+<<<<<<< Updated upstream
         <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{t(pageTitles[type] || pageTitles.all)}</h1>
         <p className="mt-3 leading-7 text-muted">{t(posted ? 'opportunities.matchedDescription' : 'opportunities.listDescription')}</p>
+=======
+        <h1 className="mt-2 text-3xl font-extrabold tracking-normal text-ink sm:text-4xl">{t(pageTitles[type] || pageTitles.all)}</h1>
+        <p className="mt-3 leading-7 text-muted">{t('opportunities.listDescription')}</p>
+>>>>>>> Stashed changes
       </header>
       <CategoryTabs />
+
+      <nav aria-label={t('opportunities.discoveryTabs')} className="mt-5 -mx-1 flex gap-2 overflow-x-auto pb-2">
+        {discoveryTabs.map((tab) => <Link key={tab.type} to={`${tab.path}${searchParams.size ? `?${searchParams}` : ''}`} aria-current={type === tab.type ? 'page' : undefined} className={`inline-flex min-h-12 shrink-0 items-center rounded-full border px-4 text-sm font-semibold ${type === tab.type ? 'border-primary bg-primary text-on-primary' : 'border-border bg-surface-raised text-muted hover:text-primary'}`}>{t(`opportunities.${tab.key}`)}</Link>)}
+      </nav>
 
       <div className="mt-7 grid items-start gap-6 lg:grid-cols-[270px_minmax(0,1fr)]">
         <aside className="hidden lg:block">
@@ -247,6 +275,7 @@ export default function OpportunityListPage({ type = 'all' }) {
                 options={[
                   { value: 'newest', label: t('opportunities.sortNewest') },
                   { value: 'deadline', label: t('opportunities.sortDeadline') },
+                { value: 'relevance', label: t('opportunities.sortRelevance') },
                 ]}
               />
             </div>
@@ -254,6 +283,14 @@ export default function OpportunityListPage({ type = 'all' }) {
           <p aria-live="polite" className={`mt-2 min-h-5 text-sm ${voiceMessage ? 'text-forest-700' : 'text-muted'}`}>
             {voiceMessage || (!voiceSupported ? t('voiceSearch.unsupported') : voiceListening ? t('voiceSearch.listening') : '')}
           </p>
+
+          <div className="mt-2 flex flex-wrap gap-2" aria-label={t('opportunities.activeFilters')}>
+            {[...searchParams.entries()].filter(([key, value]) => key !== 'page' && value).map(([key, value]) => (
+              <button key={key} type="button" onClick={() => updateFilter(key, '')} className="inline-flex min-h-12 items-center gap-2 rounded-full border border-border bg-surface-raised px-3 text-sm text-ink hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring" aria-label={`${t('ui.dismiss')}: ${key}`}>
+                <span>{key === 'q' ? t('opportunities.search') : key === 'itda' ? (itdasQuery.data?.items || []).find((item) => item.id === value)?.name || t('opportunities.itda') : t(`opportunities.${key}`, { defaultValue: key })}: {value}</span><X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
 
           <div className="mt-5 flex items-center justify-between gap-3">
             <p aria-live="polite" className="text-sm font-semibold text-muted">
@@ -302,11 +339,11 @@ export default function OpportunityListPage({ type = 'all' }) {
         </section>
       </div>
 
-      <Drawer open={filtersOpen} onClose={() => setFiltersOpen(false)} title={t('opportunities.filters')}>
+      <BottomSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} title={t('opportunities.filters')}>
         {itdasQuery.isError ? (
           <ErrorState title={t('errors.genericTitle')} onRetry={() => itdasQuery.refetch()}>{itdasQuery.error?.userMessage || t('errors.network')}</ErrorState>
         ) : filters}
-      </Drawer>
+      </BottomSheet>
     </div>
   )
 }

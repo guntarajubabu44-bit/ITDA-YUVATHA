@@ -46,6 +46,11 @@ export const listItdas = asyncHandler(async (req, res) => {
   return sendResponse(res, { message: 'ITDAs fetched successfully', data: result });
 });
 
+export const searchItdas = asyncHandler(async (req, res) => {
+  const result = await locationService.searchItdas(getQuery(req));
+  return sendResponse(res, { message: 'ITDAs fetched successfully', data: result });
+});
+
 export const getItdaById = asyncHandler(async (req, res) => {
   const itda = await locationService.getItdaById(getParams(req).id);
   return sendResponse(res, { message: 'ITDA fetched successfully', data: itda });
@@ -57,12 +62,22 @@ export const listMandalsByItda = asyncHandler(async (req, res) => {
 });
 
 export const createItda = asyncHandler(async (req, res) => {
-  const itda = await locationService.createItda(req.body);
+  const payload = { ...req.body, createdBy: req.user?.id, updatedBy: req.user?.id };
+  if (payload.verificationStatus === 'verified') {
+    payload.verifiedBy = req.user?.id;
+    payload.lastVerifiedAt ||= new Date();
+  }
+  const itda = await locationService.createItda(payload);
   return sendResponse(res, { statusCode: 201, message: 'ITDA created successfully', data: itda });
 });
 
 export const updateItda = asyncHandler(async (req, res) => {
-  const itda = await locationService.updateItda(getParams(req).id, req.body);
+  const payload = { ...req.body, updatedBy: req.user?.id };
+  if (payload.verificationStatus === 'verified') {
+    payload.verifiedBy = req.user?.id;
+    payload.lastVerifiedAt ||= new Date();
+  }
+  const itda = await locationService.updateItda(getParams(req).id, payload);
   return sendResponse(res, { message: 'ITDA updated successfully', data: itda });
 });
 

@@ -17,6 +17,17 @@ export const createTicketSchema = z.object({
   description: z.string().trim().min(5).max(3000),
 });
 
+export const callbackRequestSchema = z.object({
+  preferredTimeWindow: z.enum(['morning', 'afternoon', 'evening']),
+  message: z.string().trim().max(500).optional().default(''),
+});
+
+export const publicContactSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(254),
+  message: z.string().trim().min(10).max(3000),
+});
+
 export const ticketResponseSchema = z.object({
   message: z.string().trim().min(1).max(2000),
   status: z.enum(TICKET_STATUS_LIST).optional(),

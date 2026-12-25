@@ -71,7 +71,7 @@ export default function NotificationsPage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('app.name')}</p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{t('notifications.title')}</h1>
+          <h1 className="mt-2 text-3xl font-extrabold tracking-normal text-ink">{t('notifications.title')}</h1>
           <p className="mt-2 text-muted">{t('notifications.unreadSummary', { count: unreadCount })}</p>
         </div>
         <div className="flex flex-wrap gap-2">

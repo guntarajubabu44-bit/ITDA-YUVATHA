@@ -15,12 +15,33 @@ export const getPublicOpportunityById = asyncHandler(async (req, res) => {
   return sendResponse(res, { message: 'Opportunity fetched successfully', data: opportunity });
 });
 
+export const getOpportunityEligibility = asyncHandler(async (req, res) => {
+  const result = await opportunityService.getUserOpportunityEligibility(getParams(req).id, req.user.id);
+  return sendResponse(res, { message: 'Eligibility checked successfully', data: result });
+});
+
+export const getPublicEligibilityCount = asyncHandler(async (req, res) => {
+  const query = req.validated?.query || req.query;
+  const count = await opportunityService.countPublicEligibleOpportunities(query);
+  return sendResponse(res, { message: 'Matching opportunity count fetched successfully', data: { count } });
+});
+
+export const reportOpportunity = asyncHandler(async (req, res) => {
+  const result = await opportunityService.reportOpportunity(getParams(req).id, req.body, req.user || null);
+  return sendResponse(res, { statusCode: 201, message: 'Notice report received', data: result });
+});
+
 export const listRecommendedOpportunities = asyncHandler(async (req, res) => {
   const result = await opportunityService.listRecommendedOpportunities(req.user, getQuery(req));
   return sendResponse(res, {
     message: 'Recommended opportunities fetched successfully',
     data: result,
   });
+});
+
+export const listPersonalizedFeed = asyncHandler(async (req, res) => {
+  const result = await opportunityService.listPersonalizedFeed(req.user, getQuery(req));
+  return sendResponse(res, { message: 'Personalized feed fetched successfully', data: result });
 });
 
 export const listAdminOpportunities = asyncHandler(async (req, res) => {

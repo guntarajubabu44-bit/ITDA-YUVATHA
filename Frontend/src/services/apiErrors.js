@@ -6,6 +6,7 @@ export const API_ERROR_CODES = Object.freeze({
   FORBIDDEN: 'FORBIDDEN',
   VALIDATION: 'VALIDATION_ERROR',
   NOT_FOUND: 'NOT_FOUND',
+  CONFLICT: 'CONFLICT',
   RATE_LIMITED: 'RATE_LIMITED',
   SERVER: 'SERVER_ERROR',
   UNKNOWN: 'UNKNOWN',
@@ -17,6 +18,7 @@ const messageKeys = {
   [API_ERROR_CODES.FORBIDDEN]: 'errors.accessDenied',
   [API_ERROR_CODES.VALIDATION]: 'errors.genericBody',
   [API_ERROR_CODES.NOT_FOUND]: 'errors.notFoundBody',
+  [API_ERROR_CODES.CONFLICT]: 'errors.genericBody',
   [API_ERROR_CODES.RATE_LIMITED]: 'errors.genericBody',
   [API_ERROR_CODES.SERVER]: 'errors.genericBody',
   [API_ERROR_CODES.UNKNOWN]: 'errors.genericBody',
@@ -34,6 +36,7 @@ export function getApiErrorDetails(error) {
   else if (status === 401) code = API_ERROR_CODES.UNAUTHORIZED
   else if (status === 403) code = API_ERROR_CODES.FORBIDDEN
   else if (status === 404) code = API_ERROR_CODES.NOT_FOUND
+  else if (status === 409) code = API_ERROR_CODES.CONFLICT
   else if (status === 422) code = API_ERROR_CODES.VALIDATION
   else if (status === 429) code = API_ERROR_CODES.RATE_LIMITED
   else if (status >= 500) code = API_ERROR_CODES.SERVER

@@ -2,10 +2,14 @@ import axios from 'axios'
 import i18n from '../i18n'
 import { useAuthStore } from '../app/store'
 import { API_ERROR_CODES, getApiErrorDetails } from './apiErrors'
+<<<<<<< Updated upstream
 import { withAdminSessionRefreshLock, withStudentSessionRefreshLock } from './sessionRefresh'
+=======
+import { API_BASE_URL } from './runtimeConfig'
+>>>>>>> Stashed changes
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL: API_BASE_URL,
   withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 })
@@ -97,18 +101,42 @@ api.interceptors.response.use(
   async (error) => {
     const request = error.config
     const isUnauthorized = error.response?.status === 401
+<<<<<<< Updated upstream
     const requestUrl = request?.url || ''
     const isRefreshRequest = requestUrl.includes('/auth/refresh')
       || requestUrl.includes('/admin-auth/refresh')
     const isLoginRequest = /\/(?:auth\/(?:login|register|otp(?:\/|$)|forgot-password|reset-password|demo-admin)|admin-auth\/(?:login|2fa(?:\/|$)))/.test(requestUrl)
+=======
+    const isRefreshRequest = request?.url?.includes('/auth/refresh-token')
+>>>>>>> Stashed changes
 
     if (isUnauthorized && request && !request._retry && !isRefreshRequest && !isLoginRequest) {
       request._retry = true
       try {
+<<<<<<< Updated upstream
         const role = useAuthStore.getState().user?.role
         const { accessToken } = adminRoles.has(role)
           ? await refreshAdminSession()
           : await refreshStudentSession()
+=======
+        const currentRefreshToken = useAuthStore.getState().refreshToken
+        if (!currentRefreshToken) throw error
+        if (!refreshRequest) {
+          refreshRequest = axios.post(`${api.defaults.baseURL}/auth/refresh-token`, { refreshToken: currentRefreshToken }, { withCredentials: true })
+            .then((response) => {
+              const payload = response.data?.data || response.data
+              const accessToken = payload?.accessToken
+              if (typeof accessToken !== 'string' || !accessToken) {
+                throw new Error('The refresh response did not contain an access token.')
+              }
+              const currentUser = useAuthStore.getState().user
+              useAuthStore.getState().setSession({ accessToken, refreshToken: payload.refreshToken, user: payload.user || currentUser })
+              return accessToken
+            })
+            .finally(() => { refreshRequest = null })
+        }
+        const accessToken = await refreshRequest
+>>>>>>> Stashed changes
         request.headers = request.headers || {}
         request.headers.Authorization = `Bearer ${accessToken}`
         return api(request)

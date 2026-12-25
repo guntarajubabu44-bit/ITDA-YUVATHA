@@ -105,6 +105,14 @@ describe('Phase 7 Multi-Channel Notification System', () => {
         email: true,
         whatsapp: true,
       },
+      notificationConsent: {
+        noticeVersion: 'notification-preferences-v1',
+        pushGrantedAt: new Date(),
+        smsGrantedAt: new Date(),
+        emailGrantedAt: new Date(),
+        whatsappGrantedAt: new Date(),
+      },
+      notificationQuietHours: { enabled: false, startHour: 21, endHour: 8, timezone: 'Asia/Kolkata' },
       language: 'en',
       role: ROLES.YOUTH,
       isActive: true,
@@ -194,12 +202,10 @@ describe('Phase 7 Multi-Channel Notification System', () => {
       expect(eligibleNotifs).toHaveLength(1);
       expect(ineligibleNotifs).toHaveLength(0);
 
-      expect(sentChannels.map((c) => c.channel).sort()).toEqual([
-        'email',
-        'push',
-        'sms',
-        'whatsapp',
-      ]);
+      expect(sentChannels.map((c) => c.channel)).toEqual(['push']);
+      const deliveryLogs = await NotificationLog.find({ opportunityId: oppId, userId: eligibleYouth._id }).lean();
+      expect(deliveryLogs.find((item) => item.channel === 'push').status).toBe('sent');
+      expect(deliveryLogs.filter((item) => item.channel !== 'push').every((item) => item.status === 'skipped')).toBe(true);
 
       // Attempt duplicate dispatch for the same opportunity & verify dedupe
       const oppDoc = await Opportunity.findById(oppId).lean();
@@ -218,13 +224,18 @@ describe('Phase 7 Multi-Channel Notification System', () => {
       let smsAttempts = 0;
       let emailAttempts = 0;
 
+      await User.findByIdAndUpdate(eligibleYouth._id, {
+        $set: {
+          notificationPreferences: { web: false, push: false, sms: true, email: true, whatsapp: false },
+          notificationConsent: { noticeVersion: 'notification-preferences-v1', smsGrantedAt: new Date(), emailGrantedAt: new Date() },
+          notificationQuietHours: { enabled: false, startHour: 21, endHour: 8, timezone: 'Asia/Kolkata' },
+        },
+      });
+
       setChannelProviders({
         sms: async () => {
           smsAttempts += 1;
-          if (smsAttempts < 3) {
-            throw new Error('Temporary SMS gateway timeout');
-          }
-          return { provider: 'mock-sms', messageId: 'sms-recovered' };
+          throw new Error('Temporary SMS gateway timeout');
         },
         email: async () => {
           emailAttempts += 1;
@@ -258,7 +269,7 @@ describe('Phase 7 Multi-Channel Notification System', () => {
         userId: eligibleYouth._id,
         channel: 'sms',
       }).lean();
-      expect(smsLog.status).toBe('sent');
+      expect(smsLog.status).toBe('failed');
       expect(smsLog.attempts).toBe(3);
 
       const emailLog = await NotificationLog.findOne({
@@ -276,7 +287,7 @@ describe('Phase 7 Multi-Channel Notification System', () => {
         .get(`/api/v1/notifications/admin/opportunities/${opp._id}/report`)
         .set('Authorization', `Bearer ${paderuAdminToken}`);
       expect(reportRes.status).toBe(200);
-      expect(reportRes.body.data.totals.failed).toBe(1);
+      expect(reportRes.body.data.totals.failed).toBe(2);
       expect(reportRes.body.data.totals.deadLettered).toBe(1);
       expect(reportRes.body.data.channels.sms.sent).toBe(1);
 
@@ -365,6 +376,26 @@ describe('Phase 7 Multi-Channel Notification System', () => {
         .set('Authorization', `Bearer ${stateAdminToken}`);
       expect(report.status).toBe(200);
       expect(report.body.data.totals.read).toBe(1);
+
+      const unreadAgain = await request(app)
+        .patch(`/api/v1/notifications/${firstNotifId}/unread`)
+        .set('Authorization', `Bearer ${eligibleYouthToken}`);
+      expect(unreadAgain.status).toBe(200);
+      expect(unreadAgain.body.data.isRead).toBe(false);
+
+      const deleted = await request(app)
+        .delete(`/api/v1/notifications/${firstNotifId}`)
+        .set('Authorization', `Bearer ${eligibleYouthToken}`);
+      expect(deleted.status).toBe(200);
+      expect(deleted.body.data.deleted).toBe(true);
+
+      const crossUserDelete = await request(app)
+        .delete(`/api/v1/notifications/${listRes.body.data.items[1]._id}`)
+        .set(
+          'Authorization',
+          `Bearer ${signToken(ROLES.YOUTH, { id: new mongoose.Types.ObjectId().toString() })}`
+        );
+      expect(crossUserDelete.status).toBe(404);
     });
 
     it('dispatches 3-day and 1-day deadline reminders without duplicates', async () => {

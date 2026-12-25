@@ -48,10 +48,25 @@ export async function createSupportTicket(payload, authUser) {
     priority: payload.priority,
     subject: payload.subject,
     description: payload.description,
+    preferredTimeWindow: payload.preferredTimeWindow || null,
     status: TICKET_STATUS.OPEN,
   });
 
   return SupportTicket.findById(created._id).populate('itda', 'name nameTe code').lean();
+}
+
+export async function createPublicContact(payload) {
+  const created = await SupportTicket.create({
+    ticketNumber: generateTicketNumber(),
+    submitterName: payload.name,
+    submitterEmail: payload.email,
+    category: 'technical',
+    priority: 'medium',
+    subject: 'Website support request',
+    description: payload.message,
+    status: TICKET_STATUS.OPEN,
+  });
+  return { ticketNumber: created.ticketNumber, received: true };
 }
 
 export async function listMyTickets(userId, query = {}) {

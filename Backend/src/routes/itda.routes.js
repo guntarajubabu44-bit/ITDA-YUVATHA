@@ -23,6 +23,12 @@ router.get(
   locationController.listItdas
 );
 router.get(
+  '/search',
+  publicDropdownCache,
+  validate({ query: listItdaQuerySchema }),
+  locationController.searchItdas
+);
+router.get(
   '/:id',
   publicDropdownCache,
   validate({ params: idParamSchema }),

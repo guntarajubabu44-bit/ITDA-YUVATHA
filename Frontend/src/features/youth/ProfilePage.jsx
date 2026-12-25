@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
 import { Button, Card, ConfirmDialog, ErrorState, Input, Select, Toast } from '../../components/ui'
 import LanguageToggle from '../../components/layout/LanguageToggle'
+<<<<<<< Updated upstream
 import SearchableLocationSelect from '../itda/SearchableLocationSelect'
 import {
   fetchItda,
@@ -23,6 +24,10 @@ import {
   updateYouthProfile,
   uploadYouthDocument,
 } from './api'
+=======
+import { fetchItda, fetchItdas } from '../itda/api'
+import { fetchYouthProfile, getDigiLockerStatus, beginDigiLockerImport, requestAccountDeletion, updateYouthProfile } from './api'
+>>>>>>> Stashed changes
 
 const interestValues = ['group1', 'group2', 'group3', 'group4', 'upsc-appsc', 'banking', 'skill-development', 'jobs', 'apprenticeships', 'job-fairs', 'sports-leadership']
 const preferenceChannels = ['dashboard', 'sms', 'whatsapp', 'email', 'push']
@@ -58,9 +63,16 @@ export default function ProfilePage() {
   const queryClient = useQueryClient()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleteRequested, setDeleteRequested] = useState(false)
+<<<<<<< Updated upstream
   const [activeDocumentTab, setActiveDocumentTab] = useState('upload')
   const [documentType, setDocumentType] = useState('identity')
   const [documentError, setDocumentError] = useState('')
+=======
+  const [documentImportMessage, setDocumentImportMessage] = useState('')
+  const [digiLockerConsent, setDigiLockerConsent] = useState(false)
+  const digiLockerEnabled = import.meta.env.VITE_FF_DIGILOCKER === 'true'
+  const digiLockerQuery = useQuery({ queryKey: ['integrations', 'digilocker'], queryFn: getDigiLockerStatus, enabled: digiLockerEnabled })
+>>>>>>> Stashed changes
   const profileQuery = useQuery({ queryKey: ['youth', 'profile'], queryFn: fetchYouthProfile })
   const documentsQuery = useQuery({ queryKey: ['youth', 'documents'], queryFn: fetchYouthDocuments })
   const itdasQuery = useQuery({ queryKey: ['itdas', 'profile-options'], queryFn: () => fetchItdas({ page: 1, limit: 50 }) })
@@ -307,7 +319,7 @@ export default function ProfilePage() {
     <div className="container-page space-y-6 py-8 sm:py-12">
       <header>
         <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('app.name')}</p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{t('youth.profileTitle')}</h1>
+        <h1 className="mt-2 text-3xl font-extrabold tracking-normal text-ink">{t('youth.profileTitle')}</h1>
         <p className="mt-3 max-w-3xl leading-7 text-muted">{t('youth.profileDescription')}</p>
       </header>
 
@@ -319,7 +331,7 @@ export default function ProfilePage() {
             <h2 className="text-xl font-bold text-ink">{t('youth.basicInformation')}</h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <Input label={t('youth.fields.fullName')} error={errors.fullName?.message} autoComplete="name" {...register('fullName')} />
-              <Input type="date" label={t('youth.fields.dateOfBirth')} error={errors.dateOfBirth?.message} {...register('dateOfBirth')} />
+              <Input id="dateOfBirth" type="date" label={t('youth.fields.dateOfBirth')} error={errors.dateOfBirth?.message} {...register('dateOfBirth')} />
               <Select label={t('youth.fields.gender')} options={genderOptions} placeholder={t('styleguide.choose')} error={errors.gender?.message} {...register('gender')} />
               <Input label={t('youth.fields.mobile')} type="tel" autoComplete="tel" error={errors.mobile?.message} readOnly {...register('mobile')} />
               <Input label={t('youth.fields.email')} type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
@@ -331,7 +343,7 @@ export default function ProfilePage() {
           <section>
             <h2 className="text-xl font-bold text-ink">{t('youth.locationAndEducation')}</h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Select label={t('youth.fields.itda')} options={itdaOptions} placeholder={t('styleguide.choose')} error={errors.itdaSlug?.message} {...itdaField} onChange={(event) => {
+              <Select id="itda" label={t('youth.fields.itda')} options={itdaOptions} placeholder={t('styleguide.choose')} error={errors.itdaSlug?.message} {...itdaField} onChange={(event) => {
                 itdaField.onChange(event)
                 setValue('mandalId', '')
                 setValue('gramPanchayatId', '')
@@ -339,6 +351,7 @@ export default function ProfilePage() {
                 setValue('villageId', '')
                 setValue('village', '')
               }} />
+<<<<<<< Updated upstream
               {(itdaDetailQuery.isError || mandalsQuery.isError) && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{(itdaDetailQuery.error || mandalsQuery.error)?.userMessage || t('errors.network')}</p>}
               <SearchableLocationSelect
                 label={t('youth.fields.mandal')}
@@ -429,6 +442,12 @@ export default function ProfilePage() {
               {!requiresGramPanchayatHierarchy && !hasCensusVillageList && <Input label={t('youth.fields.village')} error={errors.village?.message} {...register('village')} />}
               <Select label={t('youth.fields.qualification')} options={qualificationOptions} placeholder={t('styleguide.choose')} error={errors.qualification?.message} {...register('qualification')} />
               <Input label={t('youth.fields.address')} error={errors.address?.message} {...register('address')} />
+=======
+              {itdaDetailQuery.isError && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{itdaDetailQuery.error?.userMessage || t('errors.network')}</p>}
+              <Select label={t('youth.fields.mandal')} options={mandalOptions} placeholder={t(itdaDetailQuery.isLoading ? 'youth.loadingMandals' : 'youth.chooseMandal')} disabled={!selectedItdaSlug || itdaDetailQuery.isLoading || itdaDetailQuery.isError} error={errors.mandalId?.message} {...register('mandalId')} />
+              <Input label={t('youth.fields.village')} error={errors.village?.message} {...register('village')} />
+              <Select id="qualification" label={t('youth.fields.qualification')} options={qualificationOptions} placeholder={t('styleguide.choose')} error={errors.qualification?.message} {...register('qualification')} />
+>>>>>>> Stashed changes
               <Input label={t('youth.fields.specialization')} error={errors.specialization?.message} {...register('specialization')} />
               <Input label={t('youth.fields.experience')} error={errors.experience?.message} {...register('experience')} />
               <Input label={t('youth.fields.skills')} hint={t('youth.skillsHint')} error={errors.skillsInput?.message} {...register('skillsInput')} />
@@ -442,7 +461,7 @@ export default function ProfilePage() {
               name="interests"
               control={control}
               render={({ field }) => (
-                <fieldset className="mt-4">
+                <fieldset id="interests" className="mt-4">
                   <legend className="sr-only">{t('youth.interests')}</legend>
                   <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {interestValues.map((value) => (
@@ -585,6 +604,8 @@ export default function ProfilePage() {
           </div>
         </form>
       </Card>
+
+      {digiLockerEnabled && digiLockerQuery.data?.enabled && <Card><h2 className="text-lg font-bold text-ink">{t('youth.importVerifiedDocuments', { defaultValue: 'Import verified documents' })}</h2><p className="mt-2 text-sm text-muted">{t('youth.digilockerConsent', { defaultValue: 'Choose only the document types needed. You will be asked to authorize access with DigiLocker.' })}</p><label className="mt-3 flex items-start gap-3 text-sm"><input type="checkbox" checked={digiLockerConsent} onChange={(event) => setDigiLockerConsent(event.target.checked)} /><span>{t('youth.digilockerConsentCheck', { defaultValue: 'I agree to start a DigiLocker document import.' })}</span></label><Button className="mt-3" type="button" disabled={!digiLockerConsent} onClick={async () => { const result = await beginDigiLockerImport([]); setDocumentImportMessage(result.reason || 'Import could not be started.') }}>{t('youth.connectDigiLocker', { defaultValue: 'Continue to DigiLocker' })}</Button>{documentImportMessage && <p role="status" className="mt-3 text-sm text-muted">{documentImportMessage}</p>}</Card>}
 
       {deleteRequested && <Toast title={t('youth.deletionRequestedTitle')} onDismiss={() => setDeleteRequested(false)}>{t('youth.deletionRequestedBody')}</Toast>}
       {deleteMutation.isError && <p role="alert" className="text-sm text-red-700">{deleteMutation.error?.userMessage || t('errors.network')}</p>}

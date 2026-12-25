@@ -12,8 +12,10 @@ import { previewEligibilityBodySchema } from '../validators/eligibility.validato
 import {
   attachmentParamSchema,
   createOpportunitySchema,
+  eligibilityCountQuerySchema,
   listOpportunityQuerySchema,
   opportunityIdParamSchema,
+  reportOpportunityBodySchema,
   updateOpportunitySchema,
   updateOpportunityStatusSchema,
 } from '../validators/opportunity.validator.js';
@@ -51,6 +53,8 @@ router.get(
   opportunityController.listRecommendedOpportunities
 );
 
+router.get('/eligibility-count', validate({ query: eligibilityCountQuerySchema }), opportunityController.getPublicEligibilityCount);
+
 // Admin scoped list & detail (must be registered before /:id)
 router.get(
   '/admin',
@@ -87,6 +91,20 @@ router.get(
   enforceItdaScope,
   validate({ params: opportunityIdParamSchema }),
   eligibilityController.previewEligibilityByOpportunityId
+);
+
+router.get(
+  '/:id/eligibility',
+  authenticate,
+  authorize('youth'),
+  validate({ params: opportunityIdParamSchema }),
+  opportunityController.getOpportunityEligibility
+);
+
+router.post(
+  '/:id/report',
+  validate({ params: opportunityIdParamSchema, body: reportOpportunityBodySchema }),
+  opportunityController.reportOpportunity
 );
 
 // Public / youth listing & detail

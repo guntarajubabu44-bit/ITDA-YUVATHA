@@ -29,6 +29,10 @@ function buildFilter(query = {}, extraEqualityFields = []) {
     filter.isEditable = query.isEditable;
   }
 
+  if (query.verificationStatus) {
+    filter.verificationStatus = query.verificationStatus;
+  }
+
   for (const field of extraEqualityFields) {
     if (query[field] !== undefined) {
       filter[field] = query[field];
@@ -107,8 +111,36 @@ export async function deleteDistrict(id) {
 // ITDAs
 // ============================================================================
 export async function listItdas(query) {
+  const searchTerm = query.q || query.search;
+  let itdaQuery = { ...query };
+  if (searchTerm) {
+    const regex = new RegExp(escapeRegex(searchTerm), 'i');
+    const districts = await District.find({ name: regex }).distinct('_id');
+    itdaQuery.search = undefined;
+    itdaQuery.q = undefined;
+    const filter = buildFilter(itdaQuery, ['district']);
+    filter.$or = [
+      { name: regex },
+      { nameTe: regex },
+      { code: regex },
+      { headquarters: regex },
+      ...(districts.length ? [{ district: { $in: districts } }] : []),
+    ];
+    const { page, limit, skip, sort } = parseListQuery(query, {
+      allowedSortFields: ['name', 'code', 'createdAt', 'updatedAt'],
+      defaultSortField: 'name',
+      defaultSortOrder: 'asc',
+    });
+    const filterQuery = Itda.find(filter)
+      .sort(sort)
+      .skip(skip)
+      .limit(limit)
+      .populate({ path: 'district', select: 'name nameTe code' });
+    const [items, total] = await Promise.all([filterQuery.lean(), Itda.countDocuments(filter)]);
+    return buildPaginatedResult({ items, total, page, limit });
+  }
   return listDocs(Itda, {
-    query,
+    query: itdaQuery,
     extraEqualityFields: ['district'],
     populate: [{ path: 'district', select: 'name nameTe code' }],
   });
@@ -127,13 +159,22 @@ export async function getItdaById(id) {
 
 export async function createItda(payload) {
   await ensureExists(District, payload.district, 'District');
+  assertVerifiedSource(payload);
   const created = await Itda.create(payload);
   return getItdaById(created._id);
+}
+
+export async function searchItdas(query) {
+  return listItdas({ ...query, q: query.q || query.search });
 }
 
 export async function updateItda(id, payload) {
   if (payload.district) {
     await ensureExists(District, payload.district, 'District');
+  }
+  if (payload.verificationStatus === 'verified') {
+    const existing = await ensureExists(Itda, id, 'ITDA');
+    assertVerifiedSource({ ...existing, ...payload });
   }
 
   const updated = await Itda.findByIdAndUpdate(id, payload, {
@@ -145,6 +186,18 @@ export async function updateItda(id, payload) {
 
   if (!updated) throw new ApiError(404, 'ITDA not found');
   return updated;
+}
+
+function assertVerifiedSource(record) {
+  if (
+    record.verificationStatus === 'verified' &&
+    (!record.sourceName || !record.sourceUrl || !record.lastVerifiedAt)
+  ) {
+    throw new ApiError(
+      400,
+      'Verified ITDAs require a source name, source URL, and last verified date'
+    );
+  }
 }
 
 export async function deleteItda(id) {

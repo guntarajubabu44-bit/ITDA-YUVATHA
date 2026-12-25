@@ -24,6 +24,7 @@ const attachmentSchema = new mongoose.Schema(
     publicId: { type: String, trim: true, default: '' },
     mimeType: { type: String, default: 'application/pdf' },
     size: { type: Number, required: true },
+    sha256: { type: String, match: /^[a-f0-9]{64}$/i, default: '' },
     provider: { type: String, enum: ['local', 'cloudinary', 's3'], default: 'local' },
     uploadedAt: { type: Date, default: Date.now },
   },
@@ -96,6 +97,17 @@ const opportunitySchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    sourceDocument: {
+      name: { type: String, trim: true, maxlength: 200, default: '' },
+      url: { type: String, trim: true, maxlength: 2048, default: '' },
+      sha256: { type: String, match: /^[a-f0-9]{64}$/i, default: '' },
+    },
+    partnerListings: {
+      type: [{ partner: { type: String, enum: ['naipunyam', 'national-career-service', 'skill-india-digital'] }, label: { type: String, trim: true, maxlength: 100 }, url: { type: String, trim: true, maxlength: 2048 }, enabled: { type: Boolean, default: false } }],
+      default: [],
+    },
+    reportCount: { type: Number, min: 0, default: 0 },
+    reportedAt: { type: Date, default: null },
     attachments: {
       type: [attachmentSchema],
       default: [],

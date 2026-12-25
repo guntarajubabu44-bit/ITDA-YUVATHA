@@ -1,16 +1,38 @@
+@import './tokens.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  font-family: Inter, "Noto Sans Telugu", sans-serif;
-  color: #18241d;
-  background: #f8faf8;
+  font-family: "Inter Variable", "Noto Sans Telugu Variable", sans-serif;
+}
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/inter-latin-variable.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: "Noto Sans Telugu Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/noto-sans-telugu-variable.woff2') format('woff2');
+}
+
+:root {
+  font-family: "Inter Variable", "Noto Sans Telugu Variable", sans-serif;
+  color: var(--text);
+  background: var(--surface);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-optical-sizing: auto;
+  font-size: 17px;
   line-height: 1.7;
 }
 
@@ -20,7 +42,7 @@ html {
 }
 
 html[lang="te"] {
-  font-family: "Noto Sans Telugu", Inter, sans-serif;
+  font-family: "Inter Variable", "Noto Sans Telugu Variable", sans-serif;
 }
 
 html[data-text-size="large"] {
@@ -73,6 +95,8 @@ body {
   min-height: 100vh;
   margin: 0;
   line-height: 1.7;
+  color: var(--text);
+  background: var(--surface);
 }
 
 button,
@@ -126,8 +150,18 @@ html[data-low-bandwidth="true"] .low-bandwidth-decoration {
   display: none !important;
 }
 
+html[data-large-text="true"] { font-size: 20px; }
+
+.dark .bg-white { background-color: var(--surface-raised); }
+.dark .border-slate-100, .dark .border-slate-200, .dark .border-slate-300 { border-color: var(--border); }
+.dark .bg-slate-50, .dark .bg-slate-100, .dark .bg-slate-200 { background-color: var(--sand-800); }
+
 html[lang="te"] :is(h1, h2, h3, p, a, button, label, td, th) {
   overflow-wrap: anywhere;
+}
+
+html[lang="te"] :is(h1, h2, h3) {
+  line-height: 1.45;
 }
 
 @media print {

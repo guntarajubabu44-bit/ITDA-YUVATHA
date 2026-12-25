@@ -1,4 +1,25 @@
 import api from '../../services/axios'
+import { normalizeOpportunity, unwrapResponse } from '../../services/backendApi'
+import { useAuthStore } from '../../app/store'
+
+const typeAliases = { job_fair: 'jobfair', skill: 'skill_course', apprenticeship: 'apprenticeship' }
+const qualificationAliases = { any: undefined, intermediate: '12th_inter', degree: 'graduate', postgraduate: 'post_graduate' }
+const categoryAliases = {
+  group1: 'Group1-4', group2: 'Group1-4', group3: 'Group1-4', group4: 'Group1-4',
+  'upsc-appsc': 'UPSC', 'skill-development': 'Computer', jobs: 'Computer',
+  apprenticeships: 'Computer', 'job-fairs': 'Computer', 'sports-leadership': 'Sports',
+}
+
+function backendParams(params = {}) {
+  const { q, ...rest } = params
+  const mapped = { ...rest, ...(q ? { search: q } : {}) }
+  if (mapped.type) mapped.type = typeAliases[mapped.type] || mapped.type
+  if (mapped.qualification) mapped.qualification = qualificationAliases[mapped.qualification] || mapped.qualification
+  if (mapped.category) mapped.category = categoryAliases[mapped.category] || mapped.category
+  if (mapped.status === 'open') mapped.status = 'open'
+  if (mapped.sort === 'newest') mapped.sort = '-publishedAt'
+  return mapped
+}
 
 export function toOpportunity(scheme) {
   const firstItda = scheme.eligibility?.itdas?.[0]
@@ -30,6 +51,7 @@ export function toOpportunity(scheme) {
 }
 
 export async function fetchOpportunities(params) {
+<<<<<<< Updated upstream
   const { data } = await api.get('/schemes', { params: params.q ? { q: params.q } : {} })
   const filtered = (data.items || [])
     .map(toOpportunity)
@@ -88,6 +110,32 @@ export async function fetchStudentOpportunities(params = {}) {
   )
   const { data } = await api.get('/student/opportunities', { params: query })
   return data
+=======
+  const personalized = params?.sort === 'relevance' && Boolean(useAuthStore.getState().user)
+  const requestParams = params?.sort === 'relevance'
+    ? { ...params, sort: personalized ? 'relevance' : 'newest' }
+    : params
+  const response = await api.get(personalized ? '/me/feed' : '/opportunities', { params: backendParams(requestParams) })
+  const data = unwrapResponse(response)
+  return { ...data, items: (data.items || []).map(normalizeOpportunity) }
+}
+
+export async function fetchOpportunityEligibility(id) {
+  return unwrapResponse(await api.get(`/opportunities/${encodeURIComponent(id)}/eligibility`))
+}
+
+export async function fetchQuizOpportunityCount(params) {
+  return unwrapResponse(await api.get('/opportunities/eligibility-count', { params }))
+}
+
+export async function reportOpportunityNotice(id, payload) {
+  return unwrapResponse(await api.post(`/opportunities/${encodeURIComponent(id)}/report`, payload))
+}
+
+export async function fetchOpportunity(id) {
+  const response = await api.get(`/opportunities/${encodeURIComponent(id)}`)
+  return normalizeOpportunity(unwrapResponse(response))
+>>>>>>> Stashed changes
 }
 
 export async function fetchStudentOpportunity(id) {

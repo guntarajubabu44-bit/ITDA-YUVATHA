@@ -1,17 +1,20 @@
 import { env } from '../../../config/env.js';
-import { logger } from '../../../config/logger.js';
 
 /**
  * Sends SMS via configured provider abstraction (msg91 | twilio | console).
  */
-export async function defaultSmsProvider({ to, message }) {
+export async function defaultSmsProvider({ to, message, templateId }) {
   if (!to) {
     throw new Error('Recipient mobile number is required for SMS');
   }
 
   const provider = env.sms.provider;
 
+  if (env.isProduction && provider === 'console') throw new Error('SMS delivery is not configured for production');
+
   if (provider === 'msg91' && env.sms.msg91AuthKey) {
+    const registeredTemplateId = templateId === undefined ? env.sms.msg91TemplateId : templateId;
+    if (!registeredTemplateId) throw new Error('A registered DLT template ID is required for SMS');
     const res = await fetch('https://control.msg91.com/api/v5/flow/', {
       method: 'POST',
       headers: {
@@ -19,7 +22,7 @@ export async function defaultSmsProvider({ to, message }) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        template_id: env.sms.msg91TemplateId,
+        template_id: registeredTemplateId,
         sender: env.sms.msg91SenderId,
         short_url: '0',
         mobiles: to.startsWith('91') ? to : `91${to}`,
@@ -61,7 +64,7 @@ export async function defaultSmsProvider({ to, message }) {
     return { provider: 'twilio', messageId: payload.sid || `twilio-${Date.now()}` };
   }
 
-  logger.debug('[SMS-CONSOLE] SMS simulated', { to, preview: message.slice(0, 60) });
+  if (env.isProduction) throw new Error('Configured SMS provider credentials are missing');
   return {
     provider: 'sms-console',
     messageId: `sms-sim-${Date.now()}`,

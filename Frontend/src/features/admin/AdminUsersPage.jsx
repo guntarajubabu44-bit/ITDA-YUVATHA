@@ -22,6 +22,7 @@ function emptyPasswordForm() {
 export default function AdminUsersPage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+<<<<<<< Updated upstream
   const [filters, setFilters] = useState({ search: '', role: '', status: '', page: 1 })
   const [editing, setEditing] = useState(null)
   const [resetTarget, setResetTarget] = useState(null)
@@ -31,6 +32,17 @@ export default function AdminUsersPage() {
     queryKey: ['super', 'admins', filters],
     queryFn: () => fetchAdminUsers({ ...filters, limit: pageSize }),
     placeholderData: (previousData) => previousData,
+=======
+  const [form, setForm] = useState({ name: '', email: '', mobile: '', password: '', itdaId: '' })
+  const [errorMessage, setErrorMessage] = useState('')
+  const usersQuery = useQuery({ queryKey: ['admin', 'users'], queryFn: () => fetchAdminUsers(user) })
+  const itdasQuery = useQuery({ queryKey: ['admin', 'master-itdas'], queryFn: () => fetchAdminItdas(user) })
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['admin', 'users'] })
+  const createMutation = useMutation({
+    mutationFn: createAdminUser,
+    onSuccess: () => { setForm({ name: '', email: '', mobile: '', password: '', itdaId: '' }); setErrorMessage(''); invalidate() },
+    onError: (error) => setErrorMessage(error.userMessage || t('errors.genericBody')),
+>>>>>>> Stashed changes
   })
   const statesQuery = useQuery({ queryKey: ['super', 'states'], queryFn: fetchSuperAdminStates })
   const districtsQuery = useQuery({
@@ -154,11 +166,17 @@ export default function AdminUsersPage() {
     <div className="space-y-6">
       <header>
         <p className="text-xs font-bold uppercase tracking-[0.15em] text-forest-600">{t('admin.brand')}</p>
+<<<<<<< Updated upstream
         <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{t('admin.management.title')}</h1>
         <p className="mt-2 text-muted">{t('admin.management.description')}</p>
+=======
+        <h1 className="mt-2 text-3xl font-extrabold tracking-normal text-ink">{t('admin.users.title')}</h1>
+        <p className="mt-2 text-muted">{t('admin.users.description')}</p>
+>>>>>>> Stashed changes
       </header>
 
       {errorMessage && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{errorMessage}</p>}
+<<<<<<< Updated upstream
 
       {editing && (
         <Card>
@@ -282,6 +300,15 @@ export default function AdminUsersPage() {
             { value: 'blocked', label: t('admin.users.inactive') },
           ]}
         />
+=======
+      <Card className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 xl:items-end">
+        <Input label={t('admin.users.name')} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} />
+        <Input label={t('admin.users.email')} type="email" value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} />
+        <Input label={t('admin.users.mobile')} type="tel" inputMode="numeric" maxLength={10} value={form.mobile} onChange={(event) => setForm((current) => ({ ...current, mobile: event.target.value }))} />
+        <Input label={t('admin.users.initialPassword')} type="password" minLength={8} autoComplete="new-password" value={form.password} onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))} />
+        <Select label={t('admin.users.assignedItda')} value={form.itdaId} onChange={(event) => setForm((current) => ({ ...current, itdaId: event.target.value }))} options={itdaOptions} placeholder={t('admin.masters.chooseItda')} />
+        <Button loading={createMutation.isPending} disabled={!form.name.trim() || !form.email.trim() || !/^[6-9]\d{9}$/.test(form.mobile) || form.password.length < 8 || !form.itdaId} onClick={() => createMutation.mutate({ ...form, role: 'itda_admin' })}>{t('admin.users.create')}</Button>
+>>>>>>> Stashed changes
       </Card>
 
       <Card className="p-0">

@@ -1,15 +1,17 @@
 import mongoose from 'mongoose';
 import { logger } from '../config/logger.js';
-import { EXTERNAL_CHANNELS, NOTIFICATION_KINDS } from '../constants/notification.js';
+import { env } from '../config/env.js';
+import { NOTIFICATION_KINDS } from '../constants/notification.js';
 import { Notification } from '../models/Notification.model.js';
 import { NotificationLog } from '../models/NotificationLog.model.js';
 import { Opportunity } from '../models/Opportunity.model.js';
 import { User } from '../models/User.model.js';
 import { enqueueNotificationDelivery } from '../queues/notification.queue.js';
-import { emitAdminDashboardCounters, emitNotificationToUser } from '../sockets/index.js';
+import { emitAdminDashboardCounters, emitNotificationReadSync, emitNotificationToUser } from '../sockets/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { buildPaginatedResult, parseListQuery } from '../utils/pagination.js';
 import { streamEligibleYouthBatches } from './eligibility.service.js';
+import { notificationChannelAllowed, orderedAllowedChannels } from './notificationPolicy.js';
 
 function assertAdminItdaAccess(opportunity, itdaScope) {
   if (!itdaScope) return;
@@ -85,11 +87,15 @@ function buildChannelPayload(channel, user, opportunity, message, notificationId
     case 'sms':
       return {
         to: user.mobile,
+        templateId: env.sms.msg91NotificationTemplateId,
         message: `YUVATHA AP: ${localizedTitle}. ${localizedBody}`,
       };
     case 'whatsapp':
       return {
         to: user.mobile,
+        templateName: env.whatsapp.notificationTemplateName,
+        templateLanguage: env.whatsapp.notificationTemplateLanguage,
+        templateParams: [localizedTitle, localizedBody, opportunity.applyLink || ''],
         message: `*YUVATHA AP*\n${localizedTitle}\n${localizedBody}`,
       };
     case 'email':
@@ -100,25 +106,6 @@ function buildChannelPayload(channel, user, opportunity, message, notificationId
       };
     default:
       return {};
-  }
-}
-
-function isChannelEnabledForUser(channel, user) {
-  const prefs = user.notificationPreferences || {};
-
-  switch (channel) {
-    case 'push':
-      return (
-        prefs.push !== false && Array.isArray(user.deviceTokens) && user.deviceTokens.length > 0
-      );
-    case 'sms':
-      return prefs.sms !== false && Boolean(user.mobile);
-    case 'email':
-      return prefs.email !== false && Boolean(user.email);
-    case 'whatsapp':
-      return prefs.whatsapp === true && Boolean(user.mobile);
-    default:
-      return false;
   }
 }
 
@@ -159,7 +146,11 @@ export async function dispatchOpportunityNotifications(
     onBatch: async (youthBatch) => {
       for (const user of youthBatch) {
         const prefs = user.notificationPreferences || {};
+        const reminders = user.reminderPreferences || {};
+        if (kind === 'reminder_3d' && reminders.threeDay === false) continue;
+        if (kind === 'reminder_1d' && reminders.oneDay === false) continue;
         let notificationDocId = null;
+        let deliveredRealtime = false;
 
         // 1. In-app notification (deduped via upsert on { user, opportunity, kind })
         if (prefs.web !== false) {
@@ -217,6 +208,7 @@ export async function dispatchOpportunityNotifications(
 
             if (emitted) {
               realtimeDelivered += 1;
+              deliveredRealtime = true;
             }
           }
 
@@ -242,10 +234,21 @@ export async function dispatchOpportunityNotifications(
           );
         }
 
-        // 2. External channels (push, sms, email, whatsapp) respecting preferences & dedupe
-        for (const channel of EXTERNAL_CHANNELS) {
-          if (!isChannelEnabledForUser(channel, user)) continue;
+        // Online users receive the socket event. Offline users enter one consented fallback chain.
+        if (deliveredRealtime) continue;
+        const channels = orderedAllowedChannels(user);
+        if (!channels.length) continue;
+        const sentSince = new Date(referenceDate.getTime() - 24 * 60 * 60 * 1000);
+        const recentDeliveries = await NotificationLog.countDocuments({
+          userId: user._id,
+          channel: { $in: channels },
+          status: { $in: ['sent', 'delivered'] },
+          sentAt: { $gte: sentSince },
+        });
+        if (recentDeliveries >= 3) continue;
 
+        const fallbackPlan = [];
+        for (const channel of channels) {
           const upsertRes = await NotificationLog.updateOne(
             { opportunityId, userId: user._id, channel, kind },
             {
@@ -278,26 +281,23 @@ export async function dispatchOpportunityNotifications(
             .select('_id')
             .lean();
 
-          const payload = buildChannelPayload(
+          fallbackPlan.push({
+            logId: String(logDoc._id),
             channel,
-            user,
-            opportunity,
-            message,
-            notificationDocId || '',
-            kind
-          );
-
-          await enqueueNotificationDelivery(
-            {
-              logId: String(logDoc._id),
-              opportunityId: String(opportunityId),
-              userId: String(user._id),
-              channel,
-              kind,
-              payload,
-            },
-            { awaitFallback, ...retryOptions }
-          );
+            payload: buildChannelPayload(channel, user, opportunity, message, notificationDocId || '', kind),
+          });
+        }
+        if (fallbackPlan.length) {
+          const [first, ...remaining] = fallbackPlan;
+          await enqueueNotificationDelivery({
+            logId: first.logId,
+            opportunityId: String(opportunityId),
+            userId: String(user._id),
+            channel: first.channel,
+            kind,
+            payload: first.payload,
+            fallbackPlan: [first, ...remaining],
+          }, { awaitFallback, ...retryOptions });
           jobsQueued += 1;
         }
       }
@@ -348,11 +348,27 @@ export async function listUserNotifications(userId, query = {}) {
       .sort(sort)
       .skip(skip)
       .limit(limit)
-      .populate('opportunity', 'title type category lastDate status')
+      .populate('opportunity', 'title type category lastDate status eligibility')
+      .populate('itda', 'name nameTe')
       .lean(),
     Notification.countDocuments(filter),
     Notification.countDocuments({ user: userId, isRead: false }),
   ]);
+
+  const notificationIds = items.map((item) => item._id);
+  const deliveredLogs = notificationIds.length ? await NotificationLog.find({
+    notificationId: { $in: notificationIds },
+    status: { $in: ['sent', 'delivered', 'read'] },
+  }).sort({ sentAt: -1 }).select('notificationId channel sentAt').lean() : [];
+  const lastChannel = new Map();
+  for (const log of deliveredLogs) {
+    const key = String(log.notificationId);
+    if (!lastChannel.has(key)) lastChannel.set(key, log.channel);
+  }
+  for (const item of items) {
+    item.lastDeliveredChannel = lastChannel.get(String(item._id)) || 'in_app';
+    item.eligibility = item.opportunity?.eligibility || null;
+  }
 
   return {
     ...buildPaginatedResult({ items, total, page, limit }),
@@ -376,6 +392,7 @@ export async function markNotificationRead(notificationId, userId) {
   if (!updated) {
     throw new ApiError(404, 'Notification not found');
   }
+  emitNotificationReadSync(userId, { id: String(updated._id), isRead: true, readAt: now.toISOString() });
 
   if (updated.opportunity) {
     await NotificationLog.updateMany(
@@ -392,6 +409,23 @@ export async function markNotificationRead(notificationId, userId) {
   return updated;
 }
 
+export async function markNotificationUnread(notificationId, userId) {
+  const updated = await Notification.findOneAndUpdate(
+    { _id: notificationId, user: userId },
+    { $set: { isRead: false, readAt: null } },
+    { new: true }
+  ).lean();
+  if (!updated) throw new ApiError(404, 'Notification not found');
+  emitNotificationReadSync(userId, { id: String(updated._id), isRead: false, readAt: null });
+  return updated;
+}
+
+export async function deleteUserNotification(notificationId, userId) {
+  const deleted = await Notification.findOneAndDelete({ _id: notificationId, user: userId }).lean();
+  if (!deleted) throw new ApiError(404, 'Notification not found');
+  return { deleted: true };
+}
+
 export async function markAllNotificationsRead(userId) {
   const now = new Date();
   const unreadDocs = await Notification.find({ user: userId, isRead: false })
@@ -406,6 +440,7 @@ export async function markAllNotificationsRead(userId) {
     { user: userId, isRead: false },
     { $set: { isRead: true, readAt: now } }
   );
+  emitNotificationReadSync(userId, { all: true, isRead: true, readAt: now.toISOString() });
 
   const opportunityIds = unreadDocs.map((d) => d.opportunity).filter(Boolean);
   if (opportunityIds.length) {
@@ -504,13 +539,14 @@ export async function resendFailedNotifications(
   }
 
   const failedLogs = await NotificationLog.find(filter)
-    .populate('userId', 'mobile email deviceTokens language')
+    .populate('userId', 'mobile email deviceTokens language notificationPreferences notificationConsent notificationQuietHours')
     .lean();
 
   let requeuedCount = 0;
 
   for (const log of failedLogs) {
     if (!log.userId || log.channel === 'in_app') continue;
+    if (!notificationChannelAllowed(log.channel, log.userId)) continue;
 
     const message = buildOpportunityNotificationMessage(opportunity, log.kind);
     const payload = buildChannelPayload(
@@ -640,6 +676,7 @@ export async function notifyApplicationStatusChange({
       ? null
       : opportunity.itda?._id || opportunity.itda || null;
   let notificationDocId = null;
+  let deliveredRealtime = false;
 
   if (prefs.web !== false) {
     const notifResult = await Notification.updateOne(
@@ -695,7 +732,7 @@ export async function notifyApplicationStatusChange({
     );
 
     if (notifResult.upsertedCount > 0) {
-      emitNotificationToUser(String(user._id), {
+      deliveredRealtime = emitNotificationToUser(String(user._id), {
         id: notificationDocId ? String(notificationDocId) : null,
         applicationId: String(application._id),
         opportunityId: String(opportunity._id),
@@ -709,8 +746,8 @@ export async function notifyApplicationStatusChange({
   }
 
   let jobsQueued = 0;
-  for (const channel of EXTERNAL_CHANNELS) {
-    if (!isChannelEnabledForUser(channel, user)) continue;
+  const fallbackPlan = [];
+  for (const channel of deliveredRealtime ? [] : orderedAllowedChannels(user)) {
 
     const upsertRes = await NotificationLog.updateOne(
       { opportunityId: opportunity._id, userId: user._id, channel, kind },
@@ -741,27 +778,24 @@ export async function notifyApplicationStatusChange({
       .select('_id')
       .lean();
 
-    const payload = buildChannelPayload(
+    fallbackPlan.push({
+      logId: String(logDoc._id),
       channel,
-      user,
-      opportunity,
-      message,
-      notificationDocId || '',
-      kind
-    );
-
-    await enqueueNotificationDelivery(
-      {
-        logId: String(logDoc._id),
-        opportunityId: String(opportunity._id),
-        userId: String(user._id),
-        channel,
-        kind,
-        payload,
-      },
-      { awaitFallback }
-    );
-    jobsQueued += 1;
+      payload: buildChannelPayload(channel, user, opportunity, message, notificationDocId || '', kind),
+    });
+  }
+  if (fallbackPlan.length) {
+    const [first, ...remaining] = fallbackPlan;
+    await enqueueNotificationDelivery({
+      logId: first.logId,
+      opportunityId: String(opportunity._id),
+      userId: String(user._id),
+      channel: first.channel,
+      kind,
+      payload: first.payload,
+      fallbackPlan: [first, ...remaining],
+    }, { awaitFallback });
+    jobsQueued = 1;
   }
 
   return { notificationId: notificationDocId ? String(notificationDocId) : null, jobsQueued };

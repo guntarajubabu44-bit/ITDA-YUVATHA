@@ -36,6 +36,7 @@ describe('Phase 1 Foundation API', () => {
       expect(res.status).toBe(404);
       expect(res.body).toEqual({
         success: false,
+        code: 'NOT_FOUND',
         message: 'Route not found: GET /api/v1/non-existent-endpoint',
         data: null,
         errors: null,
@@ -51,6 +52,7 @@ describe('Phase 1 Foundation API', () => {
       expect(res.status).toBe(400);
       expect(res.body).toEqual({
         success: false,
+        code: 'VALIDATION_ERROR',
         message: 'Malformed JSON request body',
         data: null,
         errors: null,

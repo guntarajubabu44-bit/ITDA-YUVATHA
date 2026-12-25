@@ -27,13 +27,22 @@ const supportTicketSchema = new mongoose.Schema(
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      default: null,
     },
+    submitterName: { type: String, trim: true, maxlength: 120, default: '' },
+    submitterEmail: { type: String, trim: true, lowercase: true, maxlength: 254, default: '' },
     itda: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Itda',
       default: null,
     },
+    relatedOpportunity: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Opportunity',
+      default: null,
+    },
+    slaDueAt: { type: Date, default: null },
+    preferredTimeWindow: { type: String, enum: ['morning', 'afternoon', 'evening'], default: null },
     category: {
       type: String,
       enum: TICKET_CATEGORIES,
